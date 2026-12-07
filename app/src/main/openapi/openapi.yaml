@@ -1,0 +1,81 @@
+openapi: 3.0.3
+info:
+  title: SE114 Backend API
+  version: 1.0.0
+  description: OpenAPI 3 specification for SE114 Android client.
+servers:
+  - url: https://api.example.com
+paths:
+  /api/v1/rendezvous:
+    post:
+      operationId: createRendezvous
+      summary: Create or update a rendezvous point
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRendezvousRequest'
+      responses:
+        '200':
+          description: Rendezvous created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RendezvousResponse'
+  /api/v1/devices/fcm-token:
+    post:
+      operationId: registerFcmToken
+      summary: Register device FCM token for push notifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterFcmTokenRequest'
+      responses:
+        '204':
+          description: Token registered
+components:
+  schemas:
+    CreateRendezvousRequest:
+      type: object
+      required:
+        - title
+        - latitude
+        - longitude
+      properties:
+        title:
+          type: string
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+    RendezvousResponse:
+      type: object
+      required:
+        - id
+        - title
+        - latitude
+        - longitude
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+    RegisterFcmTokenRequest:
+      type: object
+      required:
+        - token
+      properties:
+        token:
+          type: string
+
