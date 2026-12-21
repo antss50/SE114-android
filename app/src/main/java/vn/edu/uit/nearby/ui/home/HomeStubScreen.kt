@@ -2,29 +2,50 @@ package vn.edu.uit.nearby.ui.home
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Login
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,24 +56,37 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import vn.edu.uit.nearby.core.designsystem.BannerTone
-import vn.edu.uit.nearby.core.designsystem.NearbyBanner
-import vn.edu.uit.nearby.core.designsystem.NearbyCard
 import vn.edu.uit.nearby.core.designsystem.NearbyColors
-import vn.edu.uit.nearby.core.designsystem.NearbyOutlinedButton
-import vn.edu.uit.nearby.core.designsystem.NearbyPrimaryButton
 import vn.edu.uit.nearby.core.designsystem.NearbyTheme
+import vn.edu.uit.nearby.domain.model.ListingCard
+import vn.edu.uit.nearby.domain.model.ListingCategory
 import vn.edu.uit.nearby.domain.model.UserArea
 import vn.edu.uit.nearby.domain.model.UserProfile
+import vn.edu.uit.nearby.ui.listing.components.ListingImage
+import vn.edu.uit.nearby.ui.listing.components.ListingLoadingPanel
+import vn.edu.uit.nearby.ui.listing.components.ListingMessagePanel
+import vn.edu.uit.nearby.ui.listing.components.ListingPill
+import vn.edu.uit.nearby.ui.listing.components.ListingStatusPill
+import vn.edu.uit.nearby.ui.listing.components.formatDistanceMeters
+import vn.edu.uit.nearby.ui.listing.components.formatListingPostedAt
+import vn.edu.uit.nearby.ui.listing.components.formatListingPrice
+import vn.edu.uit.nearby.ui.listing.components.formatSellerTier
 
 @Composable
 fun HomeStubRoute(
     onOpenProfile: () -> Unit,
     onOpenRendezvousMap: () -> Unit,
+    onOpenListing: (listingId: String, latitude: Double?, longitude: Double?) -> Unit,
+    onOpenLogin: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeStubViewModel = hiltViewModel()
 ) {
@@ -60,7 +94,13 @@ fun HomeStubRoute(
 
     HomeStubScreen(
         state = uiState,
-        onOpenProfile = onOpenProfile,
+        onQueryChange = viewModel::updateQuery,
+        onRefresh = { viewModel.refresh() },
+        onLoadMore = viewModel::loadMore,
+        onOpenListing = { listingId ->
+            onOpenListing(listingId, uiState.resolvedLatitude, uiState.resolvedLongitude)
+        },
+        onOpenProfile = if (uiState.isGuest) onOpenLogin else onOpenProfile,
         onOpenRendezvousMap = onOpenRendezvousMap,
         modifier = modifier
     )
@@ -70,13 +110,22 @@ fun HomeStubRoute(
 @Composable
 fun HomeStubScreen(
     state: HomeStubUiState,
+    onQueryChange: (FeedQuery) -> Unit,
+    onRefresh: () -> Unit,
+    onLoadMore: () -> Unit,
+    onOpenListing: (String) -> Unit,
     onOpenProfile: () -> Unit,
     onOpenRendezvousMap: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val activeArea = state.profile?.areas?.firstOrNull { it.active }
         ?: state.profile?.areas?.firstOrNull()
-    val areaLabel = activeArea?.localityName ?: activeArea?.label ?: "Chưa xác minh khu vực"
+    val areaLabel = when {
+        activeArea != null -> activeArea.localityName ?: activeArea.label
+        state.isGuest -> "Chế độ dùng thử"
+        else -> "Chưa xác minh khu vực"
+    }
+    val gridState = rememberLazyGridState()
 
     Scaffold(
         modifier = modifier,
@@ -113,13 +162,43 @@ fun HomeStubScreen(
                             Text(
                                 text = areaLabel,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = NearbyColors.DeepPine
+                                color = NearbyColors.DeepPine,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Icon(
                                 imageVector = Icons.Outlined.KeyboardArrowDown,
                                 contentDescription = null,
                                 tint = NearbyColors.DeepPine,
                                 modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    Surface(
+                        onClick = onOpenRendezvousMap,
+                        shape = CircleShape,
+                        color = NearbyColors.PureWhite,
+                        border = BorderStroke(1.dp, NearbyColors.SubtleBorder),
+                        modifier = Modifier.padding(end = 12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Map,
+                                contentDescription = "Bản đồ điểm hẹn",
+                                tint = NearbyColors.DeepPine,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Điểm hẹn",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = NearbyColors.DeepPine,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
@@ -152,11 +231,15 @@ fun HomeStubScreen(
                     onClick = onOpenProfile,
                     icon = {
                         Icon(
-                            imageVector = Icons.Outlined.Person,
-                            contentDescription = "Hồ sơ của tôi"
+                            imageVector = if (state.isGuest) {
+                                Icons.AutoMirrored.Outlined.Login
+                            } else {
+                                Icons.Outlined.Person
+                            },
+                            contentDescription = if (state.isGuest) "Đăng nhập" else "Hồ sơ của tôi"
                         )
                     },
-                    label = { Text("Hồ sơ") },
+                    label = { Text(if (state.isGuest) "Đăng nhập" else "Hồ sơ") },
                     colors = NavigationBarItemDefaults.colors(
                         unselectedIconColor = NearbyColors.MutedSlate,
                         unselectedTextColor = NearbyColors.MutedSlate
@@ -165,61 +248,271 @@ fun HomeStubScreen(
             }
         }
     ) { innerPadding ->
-        Column(
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            state = gridState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(innerPadding),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 22.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = state.profile?.displayName?.let { "Xin chào, $it" } ?: "Xin chào!",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = NearbyColors.CharcoalSlate
-                )
-                Text(
-                    text = "Bảng tin đồ cũ quanh khu phố sẽ xuất hiện tại đây khi phân hệ Tin đăng được triển khai.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = NearbyColors.MutedSlate
+            item(key = "filters", span = { GridItemSpan(maxLineSpan) }) {
+                FeedHeader(
+                    state = state,
+                    activeAreaLabel = activeArea?.localityName ?: activeArea?.label,
+                    onQueryChange = onQueryChange
                 )
             }
-
-            NearbyBanner(
-                title = "Bạn đã xác thực thành công",
-                message = "Mở tab Hồ sơ để xem thông tin tài khoản hoặc đăng xuất.",
-                tone = BannerTone.SUCCESS
-            )
-
-            NearbyCard {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Map,
-                            contentDescription = null,
-                            tint = NearbyColors.DeepPine
+            items(state.items, key = ListingCard::id) { listing ->
+                FeedListingCard(
+                    listing = listing,
+                    onClick = { onOpenListing(listing.id) }
+                )
+            }
+            item(key = "footer", span = { GridItemSpan(maxLineSpan) }) {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    when {
+                        state.isLoading || state.isLoadingMore -> ListingLoadingPanel()
+                        state.errorMessage != null -> ListingMessagePanel(
+                            message = state.errorMessage,
+                            actionLabel = if (state.nextCursor != null) "Tải lại từ đầu" else "Thử lại",
+                            onAction = onRefresh
                         )
-                        Text(
-                            text = "Bản đồ điểm hẹn",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = NearbyColors.CharcoalSlate
+                        state.items.isEmpty() -> ListingMessagePanel(
+                            message = "Chưa tìm thấy tin phù hợp trong bán kính này."
+                        )
+                        state.nextCursor != null -> FilledTonalButton(onClick = onLoadMore) {
+                            Text("Tải thêm tin gần đây")
+                        }
+                        else -> Text(
+                            text = "Bạn đã xem hết tin trong khu vực",
+                            color = NearbyColors.MutedSlate,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(vertical = 8.dp)
                         )
                     }
-                    Text(
-                        text = "Trải nghiệm chọn điểm hẹn công khai trên bản đồ MapLibre.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = NearbyColors.MutedSlate
-                    )
-                    NearbyOutlinedButton(
-                        text = "Mở bản đồ điểm hẹn",
-                        onClick = onOpenRendezvousMap
-                    )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FeedHeader(
+    state: HomeStubUiState,
+    activeAreaLabel: String?,
+    onQueryChange: (FeedQuery) -> Unit
+) {
+    val focusManager = LocalFocusManager.current
+    val query = state.query
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        OutlinedTextField(
+            value = query.text,
+            onValueChange = { onQueryChange(query.copy(text = it.take(100))) },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Tìm món đồ gần bạn") },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = null,
+                    tint = NearbyColors.MutedSlate
+                )
+            },
+            trailingIcon = {
+                if (query.text.isNotEmpty()) {
+                    IconButton(onClick = { onQueryChange(query.copy(text = "")) }) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Xóa từ khóa",
+                            tint = NearbyColors.MutedSlate
+                        )
+                    }
+                }
+            },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+            singleLine = true,
+            shape = CircleShape,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = NearbyColors.PureWhite,
+                unfocusedContainerColor = NearbyColors.PureWhite,
+                focusedBorderColor = NearbyColors.LeafGreen,
+                unfocusedBorderColor = NearbyColors.SubtleBorder
+            )
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(NearbyColors.SurfaceContainer, RoundedCornerShape(16.dp))
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.LocationOn,
+                contentDescription = null,
+                tint = NearbyColors.DeepPine
+            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = when {
+                        state.usingActiveArea && !activeAreaLabel.isNullOrBlank() -> activeAreaLabel
+                        state.isGuest -> "Khu vực gần bạn (Dùng thử)"
+                        else -> "Khu vực gần bạn"
+                    },
+                    color = NearbyColors.DeepPine,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "Tìm trong bán kính ${query.radiusKm} km",
+                    color = NearbyColors.MutedSlate,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            FilterChip(
+                selected = query.radiusKm == 4,
+                onClick = {
+                    onQueryChange(query.copy(radiusKm = if (query.radiusKm == 2) 4 else 2))
+                },
+                label = { Text(if (query.radiusKm == 2) "Mở rộng" else "Thu hẹp") },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = NearbyColors.LeafGreen.copy(alpha = 0.25f),
+                    selectedLabelColor = NearbyColors.DeepPine
+                )
+            )
+        }
+
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FeedCategoryChip(
+                label = "Tất cả",
+                selected = query.categoryId == null,
+                onClick = { onQueryChange(query.copy(categoryId = null)) }
+            )
+            state.categories.forEach { category ->
+                FeedCategoryChip(
+                    label = category.name,
+                    selected = query.categoryId == category.id,
+                    onClick = { onQueryChange(query.copy(categoryId = category.id)) }
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Tin quanh đây",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = NearbyColors.CharcoalSlate
+            )
+            FeedCategoryChip(
+                label = if (query.nearest) "Gần nhất" else "Mới nhất",
+                selected = query.nearest,
+                onClick = { onQueryChange(query.copy(nearest = !query.nearest)) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun FeedCategoryChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) },
+        shape = CircleShape,
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = NearbyColors.LeafGreen.copy(alpha = 0.28f),
+            selectedLabelColor = NearbyColors.DeepPine
+        )
+    )
+}
+
+@Composable
+private fun FeedListingCard(
+    listing: ListingCard,
+    onClick: () -> Unit
+) {
+    Card(
+        onClick = onClick,
+        shape = RoundedCornerShape(17.dp),
+        colors = CardDefaults.cardColors(containerColor = NearbyColors.PureWhite),
+        border = BorderStroke(1.dp, NearbyColors.SubtleBorder.copy(alpha = 0.6f))
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1.12f)
+        ) {
+            ListingImage(
+                url = listing.coverThumbnailUrl,
+                contentDescription = listing.title,
+                modifier = Modifier.fillMaxSize()
+            )
+            ListingStatusPill(
+                status = listing.status,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(8.dp)
+            )
+            formatDistanceMeters(listing.distanceMeters)?.let { distance ->
+                ListingPill(
+                    label = distance,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(8.dp),
+                    background = Color(0xDB151D1A),
+                    contentColor = NearbyColors.PureWhite
+                )
+            }
+        }
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = formatListingPrice(listing.priceVnd, listing.free),
+                fontWeight = FontWeight.Bold,
+                color = NearbyColors.DeepPine,
+                style = MaterialTheme.typography.titleSmall
+            )
+            Text(
+                text = listing.title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = NearbyColors.CharcoalSlate,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                minLines = 2
+            )
+            Text(
+                text = listing.localityName ?: formatListingPostedAt(listing.postedAt).orEmpty(),
+                color = NearbyColors.MutedSlate,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            ListingPill(label = formatSellerTier(listing.sellerTier))
         }
     }
 }
@@ -252,11 +545,34 @@ private fun HomeStubScreenPreview() {
                     emailVerified = true,
                     createdAt = "2026-10-18T03:00:00Z",
                     displayNameChangeAllowedAt = null
-                )
+                ),
+                categories = listOf(
+                    ListingCategory(1, "Đồ gia dụng"),
+                    ListingCategory(2, "Xe cộ")
+                ),
+                items = listOf(
+                    ListingCard(
+                        id = "l1",
+                        title = "Xe đạp đường phố cũ còn mới",
+                        priceVnd = 1850000,
+                        free = false,
+                        status = "ACTIVE",
+                        coverThumbnailUrl = null,
+                        distanceMeters = 600,
+                        localityName = "Linh Trung",
+                        postedAt = "2026-12-21T05:00:00Z",
+                        sellerTier = "TRUSTED"
+                    )
+                ),
+                isLoading = false,
+                usingActiveArea = true
             ),
+            onQueryChange = {},
+            onRefresh = {},
+            onLoadMore = {},
+            onOpenListing = {},
             onOpenProfile = {},
             onOpenRendezvousMap = {}
         )
     }
 }
-

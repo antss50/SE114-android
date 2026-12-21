@@ -23,6 +23,7 @@ import vn.edu.uit.nearby.ui.auth.sanction.SanctionNoticeRoute
 import vn.edu.uit.nearby.ui.auth.splash.SplashRoute
 import vn.edu.uit.nearby.ui.home.HomeStubRoute
 import vn.edu.uit.nearby.ui.listing.RendezvousMapRoute
+import vn.edu.uit.nearby.ui.listing.detail.ListingDetailRoute
 import vn.edu.uit.nearby.ui.profile.ProfileStubRoute
 
 @Serializable
@@ -85,6 +86,13 @@ data class SanctionNoticeDestination(
 
 @Serializable
 data object RendezvousMapRouteDestination
+
+@Serializable
+data class ListingDetailDestination(
+    val listingId: String,
+    val latitude: Double? = null,
+    val longitude: Double? = null
+)
 
 @Composable
 fun NearbyNavHost(
@@ -192,6 +200,11 @@ fun NearbyNavHost(
                             isBanned = isBanned
                         )
                     )
+                },
+                onContinueAsGuest = {
+                    navController.navigate(HomeStubDestination) {
+                        popUpTo<LoginDestination> { inclusive = true }
+                    }
                 }
             )
         }
@@ -330,6 +343,20 @@ fun NearbyNavHost(
                 },
                 onOpenRendezvousMap = {
                     navController.navigate(RendezvousMapRouteDestination)
+                },
+                onOpenListing = { listingId, latitude, longitude ->
+                    navController.navigate(
+                        ListingDetailDestination(
+                            listingId = listingId,
+                            latitude = latitude,
+                            longitude = longitude
+                        )
+                    )
+                },
+                onOpenLogin = {
+                    navController.navigate(LoginDestination()) {
+                        launchSingleTop = true
+                    }
                 }
             )
         }
@@ -364,6 +391,16 @@ fun NearbyNavHost(
 
         composable<RendezvousMapRouteDestination> {
             RendezvousMapRoute()
+        }
+
+        composable<ListingDetailDestination> { backStackEntry ->
+            val args = backStackEntry.toRoute<ListingDetailDestination>()
+            ListingDetailRoute(
+                listingId = args.listingId,
+                latitude = args.latitude,
+                longitude = args.longitude,
+                onBack = { navController.popBackStack() }
+            )
         }
     }
 }
