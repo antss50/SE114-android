@@ -1,0 +1,369 @@
+package vn.edu.uit.nearby.ui.navigation
+
+import android.content.Intent
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navDeepLink
+import androidx.navigation.toRoute
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.serialization.Serializable
+import vn.edu.uit.nearby.core.network.SessionEvent
+import vn.edu.uit.nearby.ui.auth.forgot.ForgotPasswordOtpRoute
+import vn.edu.uit.nearby.ui.auth.forgot.ForgotPasswordRoute
+import vn.edu.uit.nearby.ui.auth.forgot.ResetPasswordRoute
+import vn.edu.uit.nearby.ui.auth.login.LoginRoute
+import vn.edu.uit.nearby.ui.auth.onboarding.LocationIntroRoute
+import vn.edu.uit.nearby.ui.auth.register.RegisterCompleteRoute
+import vn.edu.uit.nearby.ui.auth.register.RegisterPhoneRoute
+import vn.edu.uit.nearby.ui.auth.sanction.SanctionNoticeRoute
+import vn.edu.uit.nearby.ui.auth.splash.SplashRoute
+import vn.edu.uit.nearby.ui.home.HomeStubRoute
+import vn.edu.uit.nearby.ui.listing.RendezvousMapRoute
+import vn.edu.uit.nearby.ui.profile.ProfileStubRoute
+
+@Serializable
+data object SplashDestination
+
+@Serializable
+data class LoginDestination(
+    val prefillIdentifier: String? = null,
+    val infoMessage: String? = null
+)
+
+@Serializable
+data class RegisterPhoneDestination(
+    val bannerMessage: String? = null
+)
+
+@Serializable
+data class RegisterCompleteDestination(
+    val phone: String,
+    val challengeId: String,
+    val resendAfterSeconds: Long,
+    val termsVersion: String,
+    val privacyVersion: String,
+    val pushMarketing: Boolean
+)
+
+@Serializable
+data class ForgotPasswordDestination(
+    val prefillIdentifier: String? = null,
+    val bannerMessage: String? = null
+)
+
+@Serializable
+data class ForgotPasswordOtpDestination(
+    val phone: String,
+    val challengeId: String,
+    val resendAfterSeconds: Long
+)
+
+@Serializable
+data class ResetPasswordDestination(
+    val token: String = ""
+)
+
+@Serializable
+data object LocationIntroDestination
+
+@Serializable
+data object HomeStubDestination
+
+@Serializable
+data object ProfileStubDestination
+
+@Serializable
+data class SanctionNoticeDestination(
+    val reason: String? = null,
+    val suspendedUntil: String? = null,
+    val isBanned: Boolean = false
+)
+
+@Serializable
+data object RendezvousMapRouteDestination
+
+@Composable
+fun NearbyNavHost(
+    sessionEvents: SharedFlow<SessionEvent>,
+    deepLinkIntent: Intent? = null,
+    onDeepLinkConsumed: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    val navController = rememberNavController()
+
+    LaunchedEffect(sessionEvents) {
+        sessionEvents.collect { event ->
+            when (event) {
+                is SessionEvent.SessionExpired -> {
+                    navController.navigate(
+                        LoginDestination(infoMessage = event.message)
+                    ) {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+                is SessionEvent.AccountSanctioned -> {
+                    navController.navigate(
+                        SanctionNoticeDestination(
+                            reason = event.reason,
+                            suspendedUntil = event.suspendedUntil,
+                            isBanned = event.isBanned
+                        )
+                    ) {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(deepLinkIntent) {
+        val intent = deepLinkIntent ?: return@LaunchedEffect
+        val data = intent.data
+        if (data?.scheme == "nearby" && data.host == "reset-password") {
+            val token = data.getQueryParameter("token").orEmpty()
+            navController.navigate(ResetPasswordDestination(token = token)) {
+                launchSingleTop = true
+            }
+            onDeepLinkConsumed()
+        }
+    }
+
+    NavHost(
+        navController = navController,
+        startDestination = SplashDestination,
+        modifier = modifier
+    ) {
+        composable<SplashDestination> {
+            SplashRoute(
+                onNavigateHome = {
+                    navController.navigate(HomeStubDestination) {
+                        popUpTo<SplashDestination> { inclusive = true }
+                    }
+                },
+                onNavigateLogin = {
+                    navController.navigate(LoginDestination()) {
+                        popUpTo<SplashDestination> { inclusive = true }
+                    }
+                },
+                onNavigateSanction = { reason, suspendedUntil, isBanned ->
+                    navController.navigate(
+                        SanctionNoticeDestination(
+                            reason = reason,
+                            suspendedUntil = suspendedUntil,
+                            isBanned = isBanned
+                        )
+                    ) {
+                        popUpTo<SplashDestination> { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable<LoginDestination> { backStackEntry ->
+            val args = backStackEntry.toRoute<LoginDestination>()
+            LoginRoute(
+                prefillIdentifier = args.prefillIdentifier,
+                infoMessage = args.infoMessage,
+                onNavigateHome = {
+                    navController.navigate(HomeStubDestination) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                },
+                onNavigateRegister = {
+                    navController.navigate(RegisterPhoneDestination()) {
+                        popUpTo<LoginDestination> { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onNavigateForgotPassword = {
+                    navController.navigate(ForgotPasswordDestination())
+                },
+                onNavigateSanction = { reason, suspendedUntil, isBanned ->
+                    navController.navigate(
+                        SanctionNoticeDestination(
+                            reason = reason,
+                            suspendedUntil = suspendedUntil,
+                            isBanned = isBanned
+                        )
+                    )
+                }
+            )
+        }
+
+        composable<RegisterPhoneDestination> { backStackEntry ->
+            val args = backStackEntry.toRoute<RegisterPhoneDestination>()
+            RegisterPhoneRoute(
+                initialBannerMessage = args.bannerMessage,
+                onBack = { navController.popBackStack() },
+                onNavigateToLogin = {
+                    navController.navigate(LoginDestination()) {
+                        popUpTo<RegisterPhoneDestination> { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onNavigateToOtp = { event ->
+                    navController.navigate(
+                        RegisterCompleteDestination(
+                            phone = event.phone,
+                            challengeId = event.challengeId,
+                            resendAfterSeconds = event.resendAfterSeconds,
+                            termsVersion = event.termsVersion,
+                            privacyVersion = event.privacyVersion,
+                            pushMarketing = event.pushMarketing
+                        )
+                    )
+                }
+            )
+        }
+
+        composable<RegisterCompleteDestination> { backStackEntry ->
+            val args = backStackEntry.toRoute<RegisterCompleteDestination>()
+            RegisterCompleteRoute(
+                phone = args.phone,
+                challengeId = args.challengeId,
+                resendAfterSeconds = args.resendAfterSeconds,
+                termsVersion = args.termsVersion,
+                privacyVersion = args.privacyVersion,
+                pushMarketing = args.pushMarketing,
+                onBack = { navController.popBackStack() },
+                onBackToPhoneWithMessage = { message ->
+                    navController.navigate(RegisterPhoneDestination(bannerMessage = message)) {
+                        popUpTo<RegisterPhoneDestination> { inclusive = true }
+                    }
+                },
+                onNavigateToLocationIntro = {
+                    navController.navigate(LocationIntroDestination) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                },
+                onNavigateToLogin = { phone ->
+                    navController.navigate(LoginDestination(prefillIdentifier = phone)) {
+                        popUpTo<LoginDestination> { inclusive = true }
+                    }
+                },
+                onNavigateToForgotPassword = { phone ->
+                    navController.navigate(ForgotPasswordDestination(prefillIdentifier = phone)) {
+                        popUpTo<RegisterPhoneDestination> { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable<ForgotPasswordDestination> { backStackEntry ->
+            val args = backStackEntry.toRoute<ForgotPasswordDestination>()
+            ForgotPasswordRoute(
+                prefillIdentifier = args.prefillIdentifier,
+                bannerMessage = args.bannerMessage,
+                onBack = { navController.popBackStack() },
+                onNavigateToOtp = { phone, challengeId, resendAfterSeconds ->
+                    navController.navigate(
+                        ForgotPasswordOtpDestination(
+                            phone = phone,
+                            challengeId = challengeId,
+                            resendAfterSeconds = resendAfterSeconds
+                        )
+                    )
+                }
+            )
+        }
+
+        composable<ForgotPasswordOtpDestination> { backStackEntry ->
+            val args = backStackEntry.toRoute<ForgotPasswordOtpDestination>()
+            ForgotPasswordOtpRoute(
+                phone = args.phone,
+                challengeId = args.challengeId,
+                resendAfterSeconds = args.resendAfterSeconds,
+                onBack = { navController.popBackStack() },
+                onBackWithMessage = { message ->
+                    navController.navigate(ForgotPasswordDestination(bannerMessage = message)) {
+                        popUpTo<ForgotPasswordDestination> { inclusive = true }
+                    }
+                },
+                onNavigateToResetPassword = { resetToken ->
+                    navController.navigate(ResetPasswordDestination(token = resetToken))
+                }
+            )
+        }
+
+        composable<ResetPasswordDestination>(
+            deepLinks = listOf(
+                navDeepLink<ResetPasswordDestination>(basePath = "nearby://reset-password")
+            )
+        ) { backStackEntry ->
+            val args = backStackEntry.toRoute<ResetPasswordDestination>()
+            ResetPasswordRoute(
+                resetToken = args.token,
+                onBack = { navController.popBackStack() },
+                onResetSuccessToLogin = { message ->
+                    navController.navigate(LoginDestination(infoMessage = message)) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                },
+                onTokenInvalidToForgot = { message ->
+                    navController.navigate(ForgotPasswordDestination(bannerMessage = message)) {
+                        popUpTo<ForgotPasswordDestination> { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable<LocationIntroDestination> {
+            LocationIntroRoute(
+                onContinueToHome = {
+                    navController.navigate(HomeStubDestination) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable<HomeStubDestination> {
+            HomeStubRoute(
+                onOpenProfile = {
+                    navController.navigate(ProfileStubDestination)
+                },
+                onOpenRendezvousMap = {
+                    navController.navigate(RendezvousMapRouteDestination)
+                }
+            )
+        }
+
+        composable<ProfileStubDestination> {
+            ProfileStubRoute(
+                onBack = { navController.popBackStack() },
+                onLoggedOutToLogin = {
+                    navController.navigate(LoginDestination()) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                },
+                onOpenRendezvousMap = {
+                    navController.navigate(RendezvousMapRouteDestination)
+                }
+            )
+        }
+
+        composable<SanctionNoticeDestination> { backStackEntry ->
+            val args = backStackEntry.toRoute<SanctionNoticeDestination>()
+            SanctionNoticeRoute(
+                reason = args.reason,
+                suspendedUntil = args.suspendedUntil,
+                isBanned = args.isBanned,
+                onBackToLogin = {
+                    navController.navigate(LoginDestination()) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable<RendezvousMapRouteDestination> {
+            RendezvousMapRoute()
+        }
+    }
+}
