@@ -34,5 +34,11 @@ interface ListingRepository {
     ): AppResult<ListingDetail>
 
     suspend fun getPublicSeller(userId: String): AppResult<PublicSeller>
+
+    suspend fun getUserListings(
+        userId: String,
+        cursor: String? = null,
+        limit: Int = 20
+    ): AppResult<ListingPage>
 }
 

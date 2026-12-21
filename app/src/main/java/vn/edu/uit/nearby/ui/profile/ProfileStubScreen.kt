@@ -44,6 +44,7 @@ import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Storefront
@@ -103,6 +104,8 @@ fun ProfileStubRoute(
     onBack: () -> Unit,
     onLoggedOutToLogin: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenEditProfile: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onOpenRendezvousMap: () -> Unit = {},
     viewModel: ProfileStubViewModel = hiltViewModel()
 ) {
@@ -123,6 +126,8 @@ fun ProfileStubRoute(
         onLogoutClick = viewModel::requestLogoutConfirmation,
         onDismissLogout = viewModel::dismissLogoutConfirmation,
         onConfirmLogout = viewModel::confirmLogout,
+        onOpenEditProfile = onOpenEditProfile,
+        onOpenSettings = onOpenSettings,
         onOpenRendezvousMap = onOpenRendezvousMap,
         modifier = modifier
     )
@@ -138,6 +143,8 @@ fun ProfileStubScreen(
     onDismissLogout: () -> Unit,
     onConfirmLogout: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenEditProfile: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onOpenRendezvousMap: () -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -225,8 +232,8 @@ fun ProfileStubScreen(
                 ProfileHeroCard(
                     profile = profile,
                     activeArea = activeArea,
-                    onEditClick = { showComingSoon("Chỉnh sửa hồ sơ") },
-                    onAvatarClick = { showComingSoon("Cập nhật ảnh đại diện") }
+                    onEditClick = onOpenEditProfile,
+                    onAvatarClick = onOpenEditProfile
                 )
 
                 TrustScoreCard(
@@ -253,6 +260,7 @@ fun ProfileStubScreen(
 
                 AccountSection(
                     isLoggingOut = state.isLoggingOut,
+                    onSettingsClick = onOpenSettings,
                     onTransactionHistoryClick = { showComingSoon("Lịch sử giao dịch & đánh giá") },
                     onSavedItemsClick = { showComingSoon("Tin đã lưu") },
                     onSafeSpotsClick = onOpenRendezvousMap,
@@ -1281,6 +1289,7 @@ private fun MyListingsSection(
 @Composable
 private fun AccountSection(
     isLoggingOut: Boolean,
+    onSettingsClick: () -> Unit,
     onTransactionHistoryClick: () -> Unit,
     onSavedItemsClick: () -> Unit,
     onSafeSpotsClick: () -> Unit,
@@ -1302,6 +1311,18 @@ private fun AccountSection(
             border = BorderStroke(1.dp, NearbyColors.GhostGreenBorder)
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
+                AccountMenuRow(
+                    icon = Icons.Outlined.Settings,
+                    iconBg = NearbyColors.SurfaceLow,
+                    iconTint = NearbyColors.DeepPine,
+                    title = "Cài đặt & Quyền riêng tư",
+                    subtitle = "Mật khẩu, email, đồng ý vị trí, danh sách chặn",
+                    onClick = onSettingsClick
+                )
+                HorizontalDivider(
+                    color = NearbyColors.SurfaceContainer,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
                 AccountMenuRow(
                     icon = Icons.AutoMirrored.Outlined.ReceiptLong,
                     iconBg = NearbyColors.SurfaceLow,

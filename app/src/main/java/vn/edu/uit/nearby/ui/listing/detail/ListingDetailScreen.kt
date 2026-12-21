@@ -99,6 +99,7 @@ fun ListingDetailRoute(
     longitude: Double?,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenSellerProfile: (String) -> Unit = {},
     viewModel: ListingDetailViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -111,6 +112,7 @@ fun ListingDetailRoute(
         state = uiState,
         onBack = onBack,
         onRetry = viewModel::retry,
+        onOpenSellerProfile = onOpenSellerProfile,
         modifier = modifier
     )
 }
@@ -121,7 +123,8 @@ fun ListingDetailScreen(
     state: ListingDetailUiState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenSellerProfile: (String) -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -199,7 +202,7 @@ fun ListingDetailScreen(
                             seller = state.seller,
                             categoryName = state.categoryName,
                             onViewSellerReputation = {
-                                showComingSoon("Hồ sơ uy tín công khai sẽ sớm ra mắt.")
+                                onOpenSellerProfile(state.listing.seller.id)
                             }
                         )
                     }
