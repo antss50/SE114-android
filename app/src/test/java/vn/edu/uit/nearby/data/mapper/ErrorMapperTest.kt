@@ -141,6 +141,89 @@ class ErrorMapperTest {
         assertTrue(mapper.mapHttpError(500, "not-json", null, "Server Error") is DomainError.Unknown)
     }
 
+    @Test
+    fun `maps expanded R1 module problem codes and extra fields`() {
+        assertEquals(
+            DomainError.AccountSuspended(
+                reason = "Spam",
+                suspendedUntil = "2026-12-25T00:00:00Z",
+                sanctionId = "sanc-1",
+                appealDeadline = "2027-01-01T00:00:00Z",
+                appealToken = "tok-appeal",
+                appealTokenExpiresAt = "2026-12-21T15:30:00Z"
+            ),
+            mapper.mapHttpError(
+                403,
+                """{"code":"ACCOUNT_SUSPENDED","reason":"Spam","suspendedUntil":"2026-12-25T00:00:00Z","sanctionId":"sanc-1","appealDeadline":"2027-01-01T00:00:00Z","appealToken":"tok-appeal","appealTokenExpiresAt":"2026-12-21T15:30:00Z"}""",
+                null
+            )
+        )
+        assertEquals(
+            DomainError.TradingGateFailed(listOf("AREA_EXPIRED", "CONSENT_MISSING")),
+            mapper.mapHttpError(
+                403,
+                """{"code":"TRADING_GATE_FAILED","reasons":["AREA_EXPIRED","CONSENT_MISSING"]}""",
+                null
+            )
+        )
+        assertEquals(
+            DomainError.AreaVerificationRejected(
+                reasons = listOf("LOW_ACCURACY"),
+                guidance = listOf(vn.edu.uit.nearby.core.common.VerificationGuidance("LOW_ACCURACY", "Ra ngoài trời")),
+                attemptId = "att-1"
+            ),
+            mapper.mapHttpError(
+                422,
+                """{"code":"AREA_VERIFICATION_REJECTED","reasons":["LOW_ACCURACY"],"guidance":[{"reason":"LOW_ACCURACY","message":"Ra ngoài trời"}],"attemptId":"att-1"}""",
+                null
+            )
+        )
+        assertEquals(
+            DomainError.OutOfRenewRadius(
+                distanceMeters = 2300L,
+                guidance = emptyList(),
+                attemptId = "att-2"
+            ),
+            mapper.mapHttpError(
+                422,
+                """{"code":"OUT_OF_RENEW_RADIUS","distanceMeters":2300,"attemptId":"att-2"}""",
+                null
+            )
+        )
+        assertEquals(
+            DomainError.AreaLimitReached(listOf("a1", "a2")),
+            mapper.mapHttpError(409, """{"code":"AREA_LIMIT_REACHED","areaIds":["a1","a2"]}""", null)
+        )
+        assertEquals(
+            DomainError.ConcurrentModification(currentVersion = 4),
+            mapper.mapHttpError(409, """{"code":"VERSION_CONFLICT","currentVersion":4}""", null)
+        )
+        assertEquals(
+            DomainError.ListingDailyLimit(remaining = 0, dailyLimit = 3, retryAfterSeconds = 3600L),
+            mapper.mapHttpError(429, """{"code":"LISTING_DAILY_LIMIT","remaining":0,"dailyLimit":3}""", "3600")
+        )
+        assertEquals(
+            DomainError.CheckInWindowClosed(opensAt = "2026-12-21T09:30:00Z", closesAt = "2026-12-21T10:30:00Z"),
+            mapper.mapHttpError(
+                409,
+                """{"code":"CHECK_IN_WINDOW_CLOSED","opensAt":"2026-12-21T09:30:00Z","closesAt":"2026-12-21T10:30:00Z"}""",
+                null
+            )
+        )
+        assertEquals(
+            DomainError.ReviewWindowClosed("2026-12-30T00:00:00Z"),
+            mapper.mapHttpError(422, """{"code":"REVIEW_WINDOW_CLOSED","closesAt":"2026-12-30T00:00:00Z"}""", null)
+        )
+        assertEquals(
+            DomainError.SafePaymentLimit(minVnd = 10_000L, maxVnd = 50_000_000L),
+            mapper.mapHttpError(422, """{"code":"SAFE_PAYMENT_LIMIT","minVnd":10000,"maxVnd":50000000}""", null)
+        )
+        assertEquals(
+            DomainError.RateLimited(retryAfterSeconds = 45L, reason = "DAILY_ATTEMPTS"),
+            mapper.mapHttpError(429, """{"code":"AREA_RATE_LIMITED","reason":"DAILY_ATTEMPTS"}""", "45")
+        )
+    }
+
     private fun httpException(status: Int, body: String, retryAfter: String? = null): HttpException {
         val headers = if (retryAfter != null) {
             Headers.headersOf("Retry-After", retryAfter)

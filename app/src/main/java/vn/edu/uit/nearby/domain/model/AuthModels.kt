@@ -44,6 +44,14 @@ data class UserArea(
     val expiresAt: String?
 )
 
+data class UserReputation(
+    val score: Double = 50.0,
+    val tier: String = "NEW",
+    val reviewCount: Int = 0,
+    val completedCount: Int = 0,
+    val responseRate: Double? = null
+)
+
 data class UserProfile(
     val id: String,
     val phone: String?,
@@ -56,7 +64,8 @@ data class UserProfile(
     val phoneVerified: Boolean,
     val emailVerified: Boolean,
     val createdAt: String,
-    val displayNameChangeAllowedAt: String?
+    val displayNameChangeAllowedAt: String?,
+    val reputation: UserReputation? = null
 )
 
 sealed interface SessionRestoreResult {

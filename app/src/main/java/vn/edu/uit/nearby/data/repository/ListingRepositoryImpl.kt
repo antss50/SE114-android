@@ -160,10 +160,13 @@ private fun SellerSummaryDto.toDomain() = SellerSummary(
 )
 
 private fun PublicSellerDto.toDomain() = PublicSeller(
+    id = id,
     displayName = displayName,
     avatarUrl = avatarUrl,
     phoneVerified = phoneVerified,
     joinedAt = joinedAt,
+    deleted = deleted,
+    localityName = localityName,
     reputation = reputation?.let {
         PublicSellerReputation(
             score = it.score,

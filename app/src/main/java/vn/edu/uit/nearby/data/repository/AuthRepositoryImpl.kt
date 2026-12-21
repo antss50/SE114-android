@@ -32,6 +32,7 @@ import vn.edu.uit.nearby.domain.model.RegistrationResult
 import vn.edu.uit.nearby.domain.model.SessionRestoreResult
 import vn.edu.uit.nearby.domain.model.UserArea
 import vn.edu.uit.nearby.domain.model.UserProfile
+import vn.edu.uit.nearby.domain.model.UserReputation
 import vn.edu.uit.nearby.domain.repository.AuthRepository
 import vn.edu.uit.nearby.fcm.FcmTokenProvider
 import java.io.IOException
@@ -308,6 +309,15 @@ private fun ProfileResponse.toDomain() = UserProfile(
     phoneVerified = phoneVerified,
     emailVerified = emailVerified,
     createdAt = createdAt,
-    displayNameChangeAllowedAt = displayNameChangeAllowedAt
+    displayNameChangeAllowedAt = displayNameChangeAllowedAt,
+    reputation = reputation?.let {
+        UserReputation(
+            score = it.score,
+            tier = it.tier,
+            reviewCount = it.reviewCount,
+            completedCount = it.completedCount,
+            responseRate = it.responseRate
+        )
+    }
 )
 

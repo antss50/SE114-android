@@ -65,10 +65,13 @@ data class PublicSellerReputation(
 )
 
 data class PublicSeller(
+    val id: String = "",
     val displayName: String,
     val avatarUrl: String?,
     val phoneVerified: Boolean,
     val joinedAt: String? = null,
+    val deleted: Boolean = false,
+    val localityName: String? = null,
     val reputation: PublicSellerReputation? = null
 )
 

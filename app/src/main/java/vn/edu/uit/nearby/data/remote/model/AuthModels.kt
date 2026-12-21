@@ -102,6 +102,15 @@ data class ProfileAreaResponse(
 )
 
 @Serializable
+data class ProfileReputationResponse(
+    val score: Double = 50.0,
+    val tier: String = "NEW",
+    val reviewCount: Int = 0,
+    val completedCount: Int = 0,
+    val responseRate: Double? = null
+)
+
+@Serializable
 data class ProfileResponse(
     val id: String,
     val phone: String? = null,
@@ -114,6 +123,7 @@ data class ProfileResponse(
     val phoneVerified: Boolean = false,
     val emailVerified: Boolean = false,
     val createdAt: String,
-    val displayNameChangeAllowedAt: String? = null
+    val displayNameChangeAllowedAt: String? = null,
+    val reputation: ProfileReputationResponse? = null
 )
 

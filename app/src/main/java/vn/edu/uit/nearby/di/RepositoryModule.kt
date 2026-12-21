@@ -4,6 +4,8 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import vn.edu.uit.nearby.core.common.IdempotencyKeyGenerator
+import vn.edu.uit.nearby.core.common.UuidIdempotencyKeyGenerator
 import vn.edu.uit.nearby.core.storage.TokenStorage
 import vn.edu.uit.nearby.core.storage.TokenStore
 import vn.edu.uit.nearby.data.repository.AuthRepositoryImpl
@@ -49,4 +51,10 @@ abstract class RepositoryModule {
     abstract fun bindFcmTokenProvider(
         impl: FirebaseFcmTokenProvider
     ): FcmTokenProvider
+
+    @Binds
+    @Singleton
+    abstract fun bindIdempotencyKeyGenerator(
+        impl: UuidIdempotencyKeyGenerator
+    ): IdempotencyKeyGenerator
 }

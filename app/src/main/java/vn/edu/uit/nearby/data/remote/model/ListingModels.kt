@@ -81,10 +81,13 @@ data class PublicSellerReputationDto(
 
 @Serializable
 data class PublicSellerDto(
+    val id: String = "",
     val displayName: String,
     val avatarUrl: String? = null,
     val phoneVerified: Boolean = false,
     val joinedAt: String? = null,
+    val deleted: Boolean = false,
+    val localityName: String? = null,
     val reputation: PublicSellerReputationDto? = null
 )
 
