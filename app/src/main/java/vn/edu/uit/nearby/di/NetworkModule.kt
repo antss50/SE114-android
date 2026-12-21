@@ -15,6 +15,7 @@ import vn.edu.uit.nearby.BuildConfig
 import vn.edu.uit.nearby.core.network.AuthInterceptor
 import vn.edu.uit.nearby.core.network.TokenAuthenticator
 import vn.edu.uit.nearby.core.realtime.StompClientManager
+import vn.edu.uit.nearby.data.remote.api.AreaApiService
 import vn.edu.uit.nearby.data.remote.api.AuthApiService
 import vn.edu.uit.nearby.data.remote.api.BackendApiService
 import vn.edu.uit.nearby.data.remote.api.ListingApiService
@@ -138,6 +139,11 @@ object NetworkModule {
     @Singleton
     fun provideListingApiService(retrofit: Retrofit): ListingApiService =
         retrofit.create(ListingApiService::class.java)
+
+    @Provides
+    @Singleton
+    fun provideAreaApiService(retrofit: Retrofit): AreaApiService =
+        retrofit.create(AreaApiService::class.java)
 
     @Provides
     @Singleton

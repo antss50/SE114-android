@@ -88,6 +88,7 @@ fun HomeStubRoute(
     onOpenListing: (listingId: String, latitude: Double?, longitude: Double?) -> Unit,
     onOpenLogin: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenManageAreas: () -> Unit = {},
     viewModel: HomeStubViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -101,6 +102,7 @@ fun HomeStubRoute(
             onOpenListing(listingId, uiState.resolvedLatitude, uiState.resolvedLongitude)
         },
         onOpenProfile = if (uiState.isGuest) onOpenLogin else onOpenProfile,
+        onOpenManageAreas = if (uiState.isGuest) onOpenLogin else onOpenManageAreas,
         onOpenRendezvousMap = onOpenRendezvousMap,
         modifier = modifier
     )
@@ -116,7 +118,8 @@ fun HomeStubScreen(
     onOpenListing: (String) -> Unit,
     onOpenProfile: () -> Unit,
     onOpenRendezvousMap: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenManageAreas: () -> Unit = {}
 ) {
     val activeArea = state.profile?.areas?.firstOrNull { it.active }
         ?: state.profile?.areas?.firstOrNull()
@@ -138,6 +141,7 @@ fun HomeStubScreen(
                 ),
                 title = {
                     Surface(
+                        onClick = onOpenManageAreas,
                         shape = CircleShape,
                         color = NearbyColors.CreamSage,
                         border = BorderStroke(1.dp, NearbyColors.LeafGreen.copy(alpha = 0.35f))

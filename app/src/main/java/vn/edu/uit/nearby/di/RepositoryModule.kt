@@ -6,12 +6,16 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import vn.edu.uit.nearby.core.common.IdempotencyKeyGenerator
 import vn.edu.uit.nearby.core.common.UuidIdempotencyKeyGenerator
+import vn.edu.uit.nearby.core.location.AndroidGpsVerificationProvider
+import vn.edu.uit.nearby.core.location.GpsVerificationProvider
 import vn.edu.uit.nearby.core.storage.TokenStorage
 import vn.edu.uit.nearby.core.storage.TokenStore
+import vn.edu.uit.nearby.data.repository.AreaRepositoryImpl
 import vn.edu.uit.nearby.data.repository.AuthRepositoryImpl
 import vn.edu.uit.nearby.data.repository.ListingRepositoryImpl
 import vn.edu.uit.nearby.data.repository.LocationRepositoryImpl
 import vn.edu.uit.nearby.data.repository.UserAccountRepositoryImpl
+import vn.edu.uit.nearby.domain.repository.AreaRepository
 import vn.edu.uit.nearby.domain.repository.AuthRepository
 import vn.edu.uit.nearby.domain.repository.ListingRepository
 import vn.edu.uit.nearby.domain.repository.LocationRepository
@@ -65,4 +69,16 @@ abstract class RepositoryModule {
     abstract fun bindUserAccountRepository(
         impl: UserAccountRepositoryImpl
     ): UserAccountRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAreaRepository(
+        impl: AreaRepositoryImpl
+    ): AreaRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindGpsVerificationProvider(
+        impl: AndroidGpsVerificationProvider
+    ): GpsVerificationProvider
 }

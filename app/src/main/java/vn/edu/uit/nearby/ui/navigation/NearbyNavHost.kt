@@ -12,6 +12,9 @@ import androidx.navigation.toRoute
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.serialization.Serializable
 import vn.edu.uit.nearby.core.network.SessionEvent
+import vn.edu.uit.nearby.ui.area.ManageAreasRoute
+import vn.edu.uit.nearby.ui.area.VerifyAreaMode
+import vn.edu.uit.nearby.ui.area.VerifyAreaRoute
 import vn.edu.uit.nearby.ui.auth.forgot.ForgotPasswordOtpRoute
 import vn.edu.uit.nearby.ui.auth.forgot.ForgotPasswordRoute
 import vn.edu.uit.nearby.ui.auth.forgot.ResetPasswordRoute
@@ -95,6 +98,16 @@ data object BlockedUsersDestination
 @Serializable
 data class PublicProfileDestination(
     val userId: String
+)
+
+@Serializable
+data object ManageAreasDestination
+
+@Serializable
+data class VerifyAreaDestination(
+    val mode: String = "NEW",
+    val targetAreaId: String? = null,
+    val targetAreaLabel: String? = null
 )
 
 @Serializable
@@ -367,6 +380,9 @@ fun NearbyNavHost(
                 onOpenProfile = {
                     navController.navigate(ProfileStubDestination)
                 },
+                onOpenManageAreas = {
+                    navController.navigate(ManageAreasDestination)
+                },
                 onOpenRendezvousMap = {
                     navController.navigate(RendezvousMapRouteDestination)
                 },
@@ -401,9 +417,51 @@ fun NearbyNavHost(
                 onOpenSettings = {
                     navController.navigate(SettingsDestination())
                 },
+                onOpenManageAreas = {
+                    navController.navigate(ManageAreasDestination)
+                },
                 onOpenRendezvousMap = {
                     navController.navigate(RendezvousMapRouteDestination)
                 }
+            )
+        }
+
+        composable<ManageAreasDestination> {
+            ManageAreasRoute(
+                onBack = { navController.popBackStack() },
+                onAddNewArea = {
+                    navController.navigate(VerifyAreaDestination(mode = VerifyAreaMode.NEW.name))
+                },
+                onRenewArea = { areaId, areaLabel ->
+                    navController.navigate(
+                        VerifyAreaDestination(
+                            mode = VerifyAreaMode.RENEW.name,
+                            targetAreaId = areaId,
+                            targetAreaLabel = areaLabel
+                        )
+                    )
+                },
+                onReplaceArea = { replaceAreaId, replaceAreaLabel ->
+                    navController.navigate(
+                        VerifyAreaDestination(
+                            mode = VerifyAreaMode.REPLACE.name,
+                            targetAreaId = replaceAreaId,
+                            targetAreaLabel = replaceAreaLabel
+                        )
+                    )
+                }
+            )
+        }
+
+        composable<VerifyAreaDestination> { backStackEntry ->
+            val args = backStackEntry.toRoute<VerifyAreaDestination>()
+            val mode = runCatching { VerifyAreaMode.valueOf(args.mode) }.getOrDefault(VerifyAreaMode.NEW)
+            VerifyAreaRoute(
+                mode = mode,
+                targetAreaId = args.targetAreaId,
+                targetAreaLabel = args.targetAreaLabel,
+                onBack = { navController.popBackStack() },
+                onFinished = { navController.popBackStack() }
             )
         }
 
