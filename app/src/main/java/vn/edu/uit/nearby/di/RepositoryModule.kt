@@ -7,8 +7,10 @@ import dagger.hilt.components.SingletonComponent
 import vn.edu.uit.nearby.core.storage.TokenStorage
 import vn.edu.uit.nearby.core.storage.TokenStore
 import vn.edu.uit.nearby.data.repository.AuthRepositoryImpl
+import vn.edu.uit.nearby.data.repository.ListingRepositoryImpl
 import vn.edu.uit.nearby.data.repository.LocationRepositoryImpl
 import vn.edu.uit.nearby.domain.repository.AuthRepository
+import vn.edu.uit.nearby.domain.repository.ListingRepository
 import vn.edu.uit.nearby.domain.repository.LocationRepository
 import vn.edu.uit.nearby.fcm.FcmTokenProvider
 import vn.edu.uit.nearby.fcm.FirebaseFcmTokenProvider
@@ -29,6 +31,12 @@ abstract class RepositoryModule {
     abstract fun bindAuthRepository(
         impl: AuthRepositoryImpl
     ): AuthRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindListingRepository(
+        impl: ListingRepositoryImpl
+    ): ListingRepository
 
     @Binds
     @Singleton

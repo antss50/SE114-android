@@ -40,6 +40,7 @@ import vn.edu.uit.nearby.core.designsystem.AuthTrustFooter
 import vn.edu.uit.nearby.core.designsystem.BannerTone
 import vn.edu.uit.nearby.core.designsystem.NearbyBanner
 import vn.edu.uit.nearby.core.designsystem.NearbyColors
+import vn.edu.uit.nearby.core.designsystem.NearbyOutlinedButton
 import vn.edu.uit.nearby.core.designsystem.NearbyPrimaryButton
 import vn.edu.uit.nearby.core.designsystem.NearbyTextField
 import vn.edu.uit.nearby.core.designsystem.NearbyTheme
@@ -53,6 +54,7 @@ fun LoginRoute(
     onNavigateRegister: () -> Unit,
     onNavigateForgotPassword: () -> Unit,
     onNavigateSanction: (reason: String?, suspendedUntil: String?, isBanned: Boolean) -> Unit,
+    onContinueAsGuest: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: LoginViewModel = hiltViewModel()
 ) {
@@ -82,6 +84,7 @@ fun LoginRoute(
         onSubmit = viewModel::submit,
         onForgotPasswordClick = onNavigateForgotPassword,
         onRegisterClick = onNavigateRegister,
+        onContinueAsGuest = onContinueAsGuest,
         modifier = modifier
     )
 }
@@ -94,6 +97,7 @@ fun LoginScreen(
     onSubmit: () -> Unit,
     onForgotPasswordClick: () -> Unit,
     onRegisterClick: () -> Unit,
+    onContinueAsGuest: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -203,6 +207,11 @@ fun LoginScreen(
             enabled = state.canSubmit,
             loading = state.isSubmitting,
             leadingIcon = Icons.AutoMirrored.Outlined.Login
+        )
+
+        NearbyOutlinedButton(
+            text = "Xem thử không cần đăng nhập",
+            onClick = onContinueAsGuest
         )
 
         Spacer(modifier = Modifier.height(4.dp))

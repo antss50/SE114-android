@@ -17,6 +17,7 @@ import vn.edu.uit.nearby.core.network.TokenAuthenticator
 import vn.edu.uit.nearby.core.realtime.StompClientManager
 import vn.edu.uit.nearby.data.remote.api.AuthApiService
 import vn.edu.uit.nearby.data.remote.api.BackendApiService
+import vn.edu.uit.nearby.data.remote.api.ListingApiService
 import vn.edu.uit.nearby.data.remote.api.UserApiService
 import java.util.concurrent.TimeUnit
 import javax.inject.Qualifier
@@ -132,6 +133,11 @@ object NetworkModule {
     @Singleton
     fun provideBackendApiService(retrofit: Retrofit): BackendApiService =
         retrofit.create(BackendApiService::class.java)
+
+    @Provides
+    @Singleton
+    fun provideListingApiService(retrofit: Retrofit): ListingApiService =
+        retrofit.create(ListingApiService::class.java)
 
     @Provides
     @Singleton

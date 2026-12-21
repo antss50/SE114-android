@@ -1,0 +1,5054 @@
+openapi: 3.1.0
+info:
+  title: Nearby API
+  description: "Hyperlocal second-hand marketplace. Errors follow RFC 9457 (application/problem+json)\
+    \ with a stable `code`; lists use cursor-based pagination; state-changing calls\
+    \ accept an Idempotency-Key header. Business flows per screen: docs/api/<module>-api.md."
+  version: v1
+servers:
+- url: http://localhost:8080
+  description: Generated server url
+security:
+- bearerAuth: []
+tags:
+- name: Consents
+  description: Consent per purpose and marketing pushes (FR-ID-15)
+- name: Profile
+  description: The current user's profile and avatar (FR-ID-03)
+- name: Discovery
+  description: "Nearby feed, search, map and categories (FR-DC-01..07; A06-A09, A11)"
+- name: Notification settings
+  description: "Unread badges (FR-NT-06) and push preferences (FR-NT-03, UC-NT-02;\
+    \ A30)"
+- name: Listings
+  description: "Post and manage listings, listing detail (FR-LS-01..14, FR-DC-08;\
+    \ A10, A12, A14)"
+- name: Listing images
+  description: "Upload listing images; they are checked and re-encoded without EXIF/GPS\
+    \ (FR-LS-02, UC-SY-10; A13)"
+- name: Authentication
+  description: "Phone registration with SMS codes, login, tokens, password reset and\
+    \ email verification"
+- name: Favorites
+  description: "Saved listings (FR-LS-12; A10, A15)"
+- name: Account security
+  description: "The current user's password, optional email address and account deletion"
+- name: Areas
+  description: "GPS-verified activity areas (FR-AR-01..09; screens A27, A28)"
+- name: Trading gate
+  description: "Conditions to post listings, chat and make offers (FR-ID-20)"
+- name: Chat images
+  description: "Upload the images of an IMAGE message; they are checked and re-encoded\
+    \ without EXIF/GPS (FR-CH-04, UC-CH-03, UC-SY-10; A18)"
+- name: Devices
+  description: "Register the FCM token of the app installation for push (FR-NT-02,\
+    \ FR-ID-03)"
+- name: Chat
+  description: "1-1 conversations about a listing (FR-CH-01..07, FR-CH-11; A10, A17,\
+    \ A18). REST is the source of truth; the same send and read also work over STOMP,\
+    \ which only pushes"
+- name: Blocks
+  description: Block and unblock other users (FR-ID-14)
+- name: "Admin: users"
+  description: "Find accounts, suspend, ban and lift sanctions (FR-ID-19, UC-AD-04)"
+- name: Notifications
+  description: "The in-app notification list (FR-NT-05, UC-NT-01; A29)"
+- name: Public profiles
+  description: What anyone can see about a user (FR-ID-13)
+- name: Location consent
+  description: Consent to location data processing (FR-ID-06)
+paths:
+  /api/v1/users/me:
+    get:
+      tags:
+      - Profile
+      summary: Get the current user's profile
+      operationId: getProfile
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    put:
+      tags:
+      - Profile
+      summary: Update display name and default area; the area is rounded before it
+        is stored
+      operationId: updateProfile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileRequest"
+        required: true
+      responses:
+        "422":
+          description: "NAME_CHANGE_TOO_SOON: nextAllowedAt says when the name can\
+            \ change again"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      tags:
+      - Account security
+      summary: "Delete the account: anonymised after the grace period unless the user\
+        \ logs in again (FR-ID-16)"
+      operationId: deleteAccount
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeleteAccountRequest"
+        required: true
+      responses:
+        "400":
+          description: "CURRENT_PASSWORD_INVALID | VALIDATION_FAILED: errors lists\
+            \ each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: CANNOT_DELETE_ADMIN
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: ACCOUNT_DELETION_BLOCKED (blockers lists open obligations)
+            | ACCOUNT_STATUS_CONFLICT
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "202":
+          description: Accepted
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AccountDeletionResponse"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/users/me/password:
+    put:
+      tags:
+      - Account security
+      summary: "Change the password; other devices are logged out, this one stays\
+        \ (FR-ID-08)"
+      operationId: changePassword
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+        required: true
+      responses:
+        "400":
+          description: "CURRENT_PASSWORD_INVALID | PASSWORD_REUSED | WEAK_PASSWORD\
+            \ | VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "204":
+          description: No Content
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/users/me/notification-preferences:
+    get:
+      tags:
+      - Notification settings
+      summary: My push preferences; a user who never saved any gets the defaults (A30)
+      operationId: get
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PreferencesView"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    put:
+      tags:
+      - Notification settings
+      summary: Save the push preferences and quiet hours (A30)
+      operationId: update
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePreferencesRequest"
+        required: true
+      responses:
+        "400":
+          description: "VALIDATION_FAILED: SYSTEM switched off, MARKETING without\
+            \ the PUSH_MARKETING consent, quiet hours that start and end together,\
+            \ or an unknown time zone | VALIDATION_FAILED: errors lists each invalid\
+            \ field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "CONCURRENT_MODIFICATION: the version is not the stored one;\
+            \ reload"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/users/me/location-consent:
+    get:
+      tags:
+      - Location consent
+      summary: Get the current consent and the terms version clients must show
+      operationId: getConsent
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/LocationConsentResponse"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    put:
+      tags:
+      - Location consent
+      summary: Give consent to the current terms version
+      operationId: grantConsent
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LocationConsentRequest"
+        required: true
+      responses:
+        "400":
+          description: "OUTDATED_TERMS_VERSION: termsVersion is not the current one\
+            \ | VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      tags:
+      - Location consent
+      summary: Withdraw consent; precise locations are no longer collected
+      operationId: withdrawConsent
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/users/me/email:
+    put:
+      tags:
+      - Account security
+      summary: Add or replace the optional email address and send a verification link
+        (FR-ID-09)
+      operationId: changeEmail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeEmailRequest"
+        required: true
+      responses:
+        "409":
+          description: "EMAIL_UNAVAILABLE: another account uses the address"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "202":
+          description: Accepted
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/users/me/consents/push-marketing:
+    put:
+      tags:
+      - Consents
+      summary: Agree to marketing pushes
+      operationId: grantPushMarketing
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ConsentResponse"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      tags:
+      - Consents
+      summary: Withdraw consent to marketing pushes
+      operationId: withdrawPushMarketing
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/users/me/blocks/{userId}:
+    put:
+      tags:
+      - Blocks
+      summary: Block a user; blocking again changes nothing
+      operationId: block
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "400":
+          description: CANNOT_BLOCK_SELF
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "USER_NOT_FOUND: unknown or deleted account"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "204":
+          description: No Content
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      tags:
+      - Blocks
+      summary: Unblock a user; unblocking a user who is not blocked changes nothing
+      operationId: unblock
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/users/me/avatar:
+    put:
+      tags:
+      - Profile
+      summary: "Step 2 of an avatar change: confirm the uploaded image"
+      operationId: confirmAvatar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmAvatarRequest"
+        required: true
+      responses:
+        "400":
+          description: "INVALID_AVATAR_KEY | AVATAR_NOT_UPLOADED | INVALID_IMAGE (the\
+            \ upload is deleted) | VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      tags:
+      - Profile
+      summary: Remove the avatar
+      operationId: removeAvatar
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/listings/{listingId}:
+    get:
+      tags:
+      - Listings
+      summary: "Listing detail with buttons and their reasons (UC-DC-04, A10); counts\
+        \ a view"
+      description: "Public. The owner also gets the exact pin. lat and lon, when given,\
+        \ are where the distance is measured from; otherwise the caller's active area."
+      operationId: detail
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: lat
+        in: query
+        required: false
+        schema:
+          type: number
+          format: double
+          maximum: 90.0
+          minimum: -90.0
+      - name: lon
+        in: query
+        required: false
+        schema:
+          type: number
+          format: double
+          maximum: 180.0
+          minimum: -180.0
+      responses:
+        "404":
+          description: "LISTING_NOT_FOUND: deleted, removed, hidden, or between users\
+            \ who blocked each other"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security: []
+    put:
+      tags:
+      - Listings
+      summary: "Edit every field but the area (UC-LS-02, A12)"
+      operationId: edit
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditListingRequest"
+        required: true
+      responses:
+        "404":
+          description: "LISTING_NOT_FOUND: not one of the caller's listings"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "CONCURRENT_MODIFICATION: reload; currentVersion | INVALID_LISTING_STATE:\
+            \ SOLD, REMOVED or DELETED | LISTING_HAS_OPEN_TRANSACTIONS: price change\
+            \ while RESERVED; transactionId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: PIN_OUTSIDE_AREA | IMAGE_INVALID | CATEGORY_INACTIVE
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      tags:
+      - Listings
+      summary: "Delete: 404 for everyone afterwards; conversations stay readable (UC-LS-04,\
+        \ A14)"
+      operationId: delete
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "404":
+          description: LISTING_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "LISTING_HAS_OPEN_TRANSACTIONS: an OFFERED or ACCEPTED transaction;\
+            \ transactionId | INVALID_LISTING_STATE: SOLD or REMOVED"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "204":
+          description: No Content
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/listings/{listingId}/favorite:
+    put:
+      tags:
+      - Favorites
+      summary: Save a listing; saving again changes nothing (UC-LS-08)
+      operationId: save
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "404":
+          description: "LISTING_NOT_FOUND: the listing cannot be seen"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "204":
+          description: No Content
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      tags:
+      - Favorites
+      summary: Unsave a listing; works on listings that are no longer available (UC-LS-08)
+      operationId: unsave
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/devices/{deviceId}:
+    put:
+      tags:
+      - Devices
+      summary: Save this installation's FCM token; call it after login and whenever
+        FCM rotates the token
+      description: "deviceId is the installation id, the same one the app sends at\
+        \ login. One device has one token."
+      operationId: registerDevice
+      parameters:
+      - name: deviceId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterDeviceRequest"
+        required: true
+      responses:
+        "400":
+          description: "VALIDATION_FAILED: blank or too long id or token, unknown\
+            \ platform | VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      tags:
+      - Devices
+      summary: Forget this installation's token; nothing happens when it has none
+      operationId: unregisterDevice
+      parameters:
+      - name: deviceId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/conversations/{conversationId}/read:
+    put:
+      tags:
+      - Chat
+      summary: The reader has seen messages up to this id (FR-CH-06)
+      description: Opening a conversation sets the reader's unread count to 0 on every
+        device. An older marker is ignored.
+      operationId: read
+      parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarkReadRequest"
+        required: true
+      responses:
+        "404":
+          description: CONVERSATION_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "204":
+          description: No Content
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/areas/active:
+    put:
+      tags:
+      - Areas
+      summary: Choose the area that drives the feed and its range (UC-AR-04)
+      operationId: selectActive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SelectActiveAreaRequest"
+        required: true
+      responses:
+        "400":
+          description: "INVALID_RANGE: rangeLevel is not NEAR, MEDIUM or FAR | VALIDATION_FAILED:\
+            \ errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "AREA_NOT_FOUND: not one of the caller's areas"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "AREA_STATUS_CONFLICT: only a VERIFIED or EXPIRING area"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/users/me/email/verification:
+    post:
+      tags:
+      - Account security
+      summary: Send a new verification link to the unverified email address (FR-ID-09)
+      operationId: resendEmailVerification
+      responses:
+        "400":
+          description: "EMAIL_NOT_SET: the account has no email"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "202":
+          description: Accepted
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/users/me/avatar/upload-url:
+    post:
+      tags:
+      - Profile
+      summary: "Step 1 of an avatar change: get a presigned upload URL"
+      operationId: createAvatarUploadUrl
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AvatarUploadUrlRequest"
+        required: true
+      responses:
+        "400":
+          description: "INVALID_IMAGE: not JPEG, PNG or WebP, or over 5 MB | VALIDATION_FAILED:\
+            \ errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/notifications/{notificationId}/read:
+    post:
+      tags:
+      - Notifications
+      summary: "Mark one notification read when the user taps it, then open its deepLink"
+      description: Marking a read notification again changes nothing.
+      operationId: markRead
+      parameters:
+      - name: notificationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "404":
+          description: "NOTIFICATION_NOT_FOUND: unknown, or someone else's"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "204":
+          description: No Content
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/notifications/read-all:
+    post:
+      tags:
+      - Notifications
+      summary: "Mark every notification read: the badge becomes 0"
+      operationId: markAllRead
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/listings:
+    post:
+      tags:
+      - Listings
+      summary: "Post a listing; it is ACTIVE at once (UC-LS-01, A12)"
+      operationId: create
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateListingRequest"
+        required: true
+      responses:
+        "201":
+          description: The new listing; Location points to its detail
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/OwnerListingResponse"
+        "400":
+          description: "IDEMPOTENCY_KEY_REQUIRED | VALIDATION_FAILED: errors lists\
+            \ each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "TRADING_GATE_FAILED: reasons lists the conditions to fix"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "LISTING_OPEN_LIMIT: 30 open listings already | IDEMPOTENCY_CONFLICT\
+            \ | DUPLICATE_REQUEST"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "PIN_OUTSIDE_AREA: the area is not a valid area of the caller\
+            \ or the pin is more than 1 500 m from its center | IMAGE_INVALID: an\
+            \ image is not the caller's, not READY or used by another listing | CATEGORY_INACTIVE"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "LISTING_DAILY_LIMIT: 3 listings a day until the first completed\
+            \ transaction; remaining, dailyLimit and Retry-After"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/listings/{listingId}/unhide:
+    post:
+      tags:
+      - Listings
+      summary: "Show a listing the caller hid (UC-LS-03, A14)"
+      operationId: unhide
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VersionRequest"
+        required: true
+      responses:
+        "404":
+          description: LISTING_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "CONCURRENT_MODIFICATION | INVALID_LISTING_STATE: not HIDDEN,\
+            \ or hidden because its area was removed or the account was sanctioned\
+            \ (hiddenReason)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/listings/{listingId}/sold-outside:
+    post:
+      tags:
+      - Listings
+      summary: "Mark sold outside the app: no transaction, no review (UC-LS-05 A1,\
+        \ A14)"
+      operationId: markSoldOutside
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VersionRequest"
+        required: true
+      responses:
+        "400":
+          description: "IDEMPOTENCY_KEY_REQUIRED | VALIDATION_FAILED: errors lists\
+            \ each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: LISTING_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "CONCURRENT_MODIFICATION | INVALID_LISTING_STATE: not ACTIVE\
+            \ | IDEMPOTENCY_CONFLICT | DUPLICATE_REQUEST"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/listings/{listingId}/hide:
+    post:
+      tags:
+      - Listings
+      summary: "Hide: off the feed, search and map, still in \"Tin của tôi\" (UC-LS-03,\
+        \ A14)"
+      operationId: hide
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VersionRequest"
+        required: true
+      responses:
+        "404":
+          description: LISTING_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "CONCURRENT_MODIFICATION | INVALID_LISTING_STATE: not ACTIVE\
+            \ | LISTING_HAS_OPEN_TRANSACTIONS: RESERVED; transactionId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/listings/{listingId}/bump:
+    post:
+      tags:
+      - Listings
+      summary: "Bump to the top of the feed: once per 48 h, 10 times at most (UC-LS-06,\
+        \ A14)"
+      operationId: bump
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "404":
+          description: LISTING_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "BUMP_LIMIT_REACHED: 10 bumps done | INVALID_LISTING_STATE:\
+            \ not ACTIVE"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "BUMP_TOO_SOON: nextAllowedAt and Retry-After"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/listings/images/{imageId}/complete:
+    post:
+      tags:
+      - Listing images
+      summary: "Upload done: processing starts; poll the status until READY or REJECTED"
+      description: Calling it again after processing returns the current status.
+      operationId: completeUpload
+      parameters:
+      - name: imageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "400":
+          description: "INVALID_IMAGE: nothing was uploaded, or the object is over\
+            \ the limit (it is deleted)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "IMAGE_NOT_FOUND: not one of the caller's images"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "202":
+          description: Accepted
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ImageStatusResponse"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/listings/images/upload-url:
+    post:
+      tags:
+      - Listing images
+      summary: A presigned PUT URL for one image under the private incoming/ prefix
+      operationId: requestUploadUrl
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadUrlRequest"
+        required: true
+      responses:
+        "400":
+          description: "INVALID_IMAGE: not JPEG, PNG or WebP (convert HEIC to JPEG),\
+            \ or over 5 242 880 bytes | VALIDATION_FAILED: errors lists each invalid\
+            \ field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/conversations:
+    get:
+      tags:
+      - Chat
+      summary: "My conversations, newest activity first (A17)"
+      operationId: list
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "400":
+          description: INVALID_CURSOR
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    post:
+      tags:
+      - Chat
+      summary: "Open the conversation about a listing: the existing one, or a new\
+        \ one (A10 \"Chat\")"
+      description: "Opening twice returns the same id (200). A conversation that already\
+        \ exists is always returned, even if the listing was sold or deleted since."
+      operationId: open
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpenConversationRequest"
+        required: true
+      responses:
+        "201":
+          description: A new conversation was created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ConversationView"
+        "403":
+          description: "TRADING_GATE_FAILED (with reasons) | OUT_OF_RANGE | CONTACT_NOT_ALLOWED:\
+            \ neutral text, never says who blocked whom"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "LISTING_NOT_FOUND: unknown, deleted or removed, with no earlier\
+            \ conversation"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "INVALID_LISTING_STATE: your own listing, or one that takes\
+            \ no new chats"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/conversations/{conversationId}/messages:
+    get:
+      tags:
+      - Chat
+      summary: "Messages of one conversation, oldest first"
+      description: "No bound: the newest page. before: the page before that id (scroll\
+        \ up). after: the page after that id."
+      operationId: messages
+      parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: before
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: after
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "400":
+          description: "VALIDATION_FAILED: both before and after"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: CONVERSATION_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    post:
+      tags:
+      - Chat
+      summary: "Send a message over REST: the fallback when the socket is down (UC-CH-02\
+        \ A1)"
+      description: 201 for a new message; 200 with the stored message when the same
+        clientMsgId was sent before.
+      operationId: send
+      parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendMessageRequest"
+        required: true
+      responses:
+        "201":
+          description: Stored and delivered
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/MessageView"
+        "400":
+          description: "VALIDATION_FAILED: empty text, not 1 to 5 images, a point\
+            \ outside Vietnam | VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "CONVERSATION_CLOSED: the listing was removed, or a block or\
+            \ sanction; neutral text"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: CONVERSATION_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "MESSAGE_TOO_LONG | IMAGE_INVALID: not the sender's READY,\
+            \ unused image"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "CHAT_RATE_LIMITED: more than 30 messages a minute; see Retry-After"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/chat-images/{imageId}/complete:
+    post:
+      tags:
+      - Chat images
+      summary: "Upload done: processing starts; poll the status until READY or REJECTED"
+      description: Calling it again after processing returns the current status. A
+        REJECTED image shows the retry button.
+      operationId: completeUpload_1
+      parameters:
+      - name: imageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "400":
+          description: "INVALID_IMAGE: nothing was uploaded, or the object is over\
+            \ the limit (it is deleted)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "IMAGE_NOT_FOUND: not one of the caller's images"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "202":
+          description: Accepted
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ImageStatusView"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/chat-images/upload-url:
+    post:
+      tags:
+      - Chat images
+      summary: "A presigned PUT URL for one image of a conversation, under the private\
+        \ chat-incoming/ prefix"
+      operationId: requestUploadUrl_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatImageUploadRequest"
+        required: true
+      responses:
+        "400":
+          description: "INVALID_IMAGE: not JPEG, PNG or WebP (convert HEIC to JPEG),\
+            \ or over 5 242 880 bytes | VALIDATION_FAILED: errors lists each invalid\
+            \ field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "CONVERSATION_NOT_FOUND: not a member"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/auth/register:
+    post:
+      tags:
+      - Authentication
+      summary: "Register with the phone number, the SMS code and the accepted policies\
+        \ (FR-ID-01)"
+      operationId: register
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+        required: true
+      responses:
+        "400":
+          description: "WEAK_PASSWORD (violations lists every rule) | INVALID_PHONE\
+            \ | VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: PHONE_ALREADY_REGISTERED (only after a correct code) | POLICY_VERSION_STALE
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: CONSENT_REQUIRED | OTP_INVALID (remainingAttempts) | OTP_EXPIRED
+            | OTP_ATTEMPTS_EXCEEDED
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "RATE_LIMITED: too many registrations from this IP; see Retry-After"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RegistrationResponse"
+      security: []
+  /api/v1/auth/register/otp:
+    post:
+      tags:
+      - Authentication
+      summary: Send the 6-digit registration code by SMS (FR-ID-02)
+      operationId: sendRegistrationCode
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendOtpRequest"
+        required: true
+      responses:
+        "400":
+          description: "INVALID_PHONE: not a Vietnamese mobile number | VALIDATION_FAILED:\
+            \ errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "OTP_RATE_LIMITED: inside the 60 s resend interval or over\
+            \ 5 codes per day; see Retry-After"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: "SMS_UNAVAILABLE: the SMS gateway failed; the daily quota is\
+            \ not used"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "202":
+          description: Accepted
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/OtpChallengeResponse"
+      security: []
+  /api/v1/auth/refresh:
+    post:
+      tags:
+      - Authentication
+      summary: Exchange a refresh token for a new token pair; the old refresh token
+        is revoked (FR-ID-04)
+      operationId: refresh
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshTokenRequest"
+        required: true
+      responses:
+        "401":
+          description: INVALID_REFRESH_TOKEN | REFRESH_TOKEN_REUSED (the whole session
+            is revoked)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: ACCOUNT_SUSPENDED | ACCOUNT_BANNED
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security: []
+  /api/v1/auth/password/verify-otp:
+    post:
+      tags:
+      - Authentication
+      summary: Exchange the SMS reset code for a single-use reset token (FR-ID-07)
+      operationId: verifyResetCode
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyResetCodeRequest"
+        required: true
+      responses:
+        "422":
+          description: OTP_INVALID (remainingAttempts) | OTP_EXPIRED | OTP_ATTEMPTS_EXCEEDED
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security: []
+  /api/v1/auth/password/reset:
+    post:
+      tags:
+      - Authentication
+      summary: Set a new password with the reset token from the SMS step or the email
+        link; logs out every session
+      operationId: resetPassword
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+        required: true
+      responses:
+        "400":
+          description: "WEAK_PASSWORD: the reset token stays valid | VALIDATION_FAILED:\
+            \ errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "RESET_TOKEN_INVALID: unknown, used or expired"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "204":
+          description: No Content
+      security: []
+  /api/v1/auth/password/forgot:
+    post:
+      tags:
+      - Authentication
+      summary: Start a password reset by SMS code or email link; same answer whether
+        or not the account exists (FR-ID-07)
+      operationId: forgotPassword
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgotPasswordRequest"
+        required: true
+      responses:
+        "400":
+          description: "INVALID_PHONE | VALIDATION_FAILED: errors lists each invalid\
+            \ field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: OTP_RATE_LIMITED; see Retry-After
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: SMS_UNAVAILABLE
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "202":
+          description: Accepted
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PasswordResetStartedResponse"
+      security: []
+  /api/v1/auth/logout:
+    post:
+      tags:
+      - Authentication
+      summary: Log out by revoking the refresh token and dropping the device's push
+        token (FR-ID-05)
+      operationId: logout
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LogoutRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security: []
+  /api/v1/auth/login:
+    post:
+      tags:
+      - Authentication
+      summary: Log in with the phone number or a verified email (FR-ID-03)
+      operationId: login
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+        required: true
+      responses:
+        "400":
+          description: "INVALID_PHONE: the identifier is neither an email nor a Vietnamese\
+            \ mobile number | VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "INVALID_CREDENTIALS: unknown identifier, unverified email\
+            \ or wrong password (identical answers)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "ACCOUNT_SUSPENDED (reason, suspendedUntil) | ACCOUNT_BANNED\
+            \ (reason)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "LOGIN_LOCKED: 5 failures for the identifier or 20 from the\
+            \ IP in 15 min; see Retry-After"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security: []
+  /api/v1/auth/email-verification:
+    post:
+      tags:
+      - Authentication
+      summary: Verify the email address with the token from the verification link
+        (FR-ID-09)
+      operationId: verifyEmail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyEmailRequest"
+        required: true
+      responses:
+        "422":
+          description: "INVALID_VERIFICATION_TOKEN: unknown, used or expired, or the\
+            \ email changed since"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "204":
+          description: No Content
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security: []
+  /api/v1/areas/{areaId}/renewals:
+    post:
+      tags:
+      - Areas
+      summary: Renew an area with a fresh GPS fix within 1 500 m of its center (UC-AR-02)
+      operationId: renew
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: areaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RenewAreaRequest"
+        required: true
+      responses:
+        "403":
+          description: "LOCATION_CONSENT_REQUIRED | ACCESS_DENIED: the account is\
+            \ not ACTIVE or has no verified phone"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "AREA_NOT_FOUND: not one of the caller's areas"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "AREA_STATUS_CONFLICT: the area was removed | IDEMPOTENCY_CONFLICT\
+            \ | DUPLICATE_REQUEST"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "OUT_OF_RENEW_RADIUS: farther than 1 500 m; distanceMeters\
+            \ rounded to 100 m | AREA_VERIFICATION_REJECTED: hard rule broken; reasons\
+            \ with guidance"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "AREA_RATE_LIMITED: reason DAILY_ATTEMPTS; Retry-After header"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/areas/verifications:
+    post:
+      tags:
+      - Areas
+      summary: "Verify a new area, or replace one, with a fresh GPS fix (UC-AR-01,\
+        \ UC-AR-03)"
+      description: "201 creates an area. 200 means the fix was within 1 500 m of an\
+        \ existing area, which was renewed instead (UC-AR-01 A4)."
+      operationId: verify
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyAreaRequest"
+        required: true
+      responses:
+        "201":
+          description: A new area was verified
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AreaVerificationResponse"
+        "200":
+          description: An existing area was renewed instead
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AreaVerificationResponse"
+        "403":
+          description: "LOCATION_CONSENT_REQUIRED: no PRECISE_LOCATION consent | ACCESS_DENIED:\
+            \ the account is not ACTIVE or has no verified phone"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "AREA_NOT_FOUND: replaceAreaId is not one of the caller's areas"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "AREA_LIMIT_REACHED: already 2 areas; areaIds lists them for\
+            \ UC-AR-03 | AREA_HAS_OPEN_TRANSACTIONS: the replaced area's listings\
+            \ have open transactions | AREA_STATUS_CONFLICT: the replaced area was\
+            \ removed | IDEMPOTENCY_CONFLICT | DUPLICATE_REQUEST"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "AREA_VERIFICATION_REJECTED: reasons MOCK_LOCATION, LOW_ACCURACY,\
+            \ STALE_FIX, IMPOSSIBLE_SPEED with guidance | OUT_OF_RENEW_RADIUS: when\
+            \ renewing a nearby area"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "AREA_RATE_LIMITED: reason DAILY_ATTEMPTS (5 a day) or AREA_CHANGES\
+            \ (3 per 30 days); Retry-After header"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/admin/users/{userId}/unlock:
+    post:
+      tags:
+      - "Admin: users"
+      summary: Lift a suspension or a ban
+      operationId: unlockUser
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnlockUserRequest"
+        required: true
+      responses:
+        "404":
+          description: USER_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "ACCOUNT_STATUS_CONFLICT: neither suspended nor banned"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/admin/users/{userId}/suspend:
+    post:
+      tags:
+      - "Admin: users"
+      summary: "Suspend an account for 1, 7 or 30 days: revoke its sessions and hide\
+        \ its listings"
+      operationId: suspendUser
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SuspendUserRequest"
+        required: true
+      responses:
+        "400":
+          description: "INVALID_SUSPENSION_PERIOD: days must be 1, 7 or 30 | VALIDATION_FAILED:\
+            \ errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: CANNOT_LOCK_OWN_ACCOUNT | CANNOT_LOCK_ADMIN
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: USER_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: ACCOUNT_STATUS_CONFLICT | CONCURRENT_MODIFICATION
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/admin/users/{userId}/lock:
+    post:
+      tags:
+      - "Admin: users"
+      summary: "Ban an account for good: revoke its sessions and hide its listings"
+      operationId: lockUser
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LockUserRequest"
+        required: true
+      responses:
+        "403":
+          description: CANNOT_LOCK_OWN_ACCOUNT | CANNOT_LOCK_ADMIN
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: USER_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: ACCOUNT_STATUS_CONFLICT | CONCURRENT_MODIFICATION
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/test/echo:
+    post:
+      tags:
+      - test-controller
+      operationId: echo
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/areas/{areaId}:
+    delete:
+      tags:
+      - Areas
+      summary: "Remove an area; its listings are hidden (UC-AR-03, FR-AR-07)"
+      operationId: remove
+      parameters:
+      - name: areaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "404":
+          description: "AREA_NOT_FOUND: not one of the caller's areas"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "AREA_HAS_OPEN_TRANSACTIONS: listingIds have open transactions\
+            \ | AREA_STATUS_CONFLICT: already removed"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "204":
+          description: No Content
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    patch:
+      tags:
+      - Areas
+      summary: Name an area (UC-AR-01 step 9)
+      operationId: rename
+      parameters:
+      - name: areaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RenameAreaRequest"
+        required: true
+      responses:
+        "404":
+          description: "AREA_NOT_FOUND: not one of the caller's areas"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "AREA_STATUS_CONFLICT: the area was removed"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/users/{userId}:
+    get:
+      tags:
+      - Public profiles
+      summary: Get a user's public profile; no coordinates and no contact data
+      operationId: getPublicProfile
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "404":
+          description: USER_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security: []
+  /api/v1/users/{userId}/listings:
+    get:
+      tags:
+      - Discovery
+      summary: "A seller's ACTIVE and RESERVED listings for the public profile (FR-ID-13,\
+        \ A11)"
+      operationId: sellerListings
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "400":
+          description: INVALID_CURSOR
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security: []
+  /api/v1/users/me/trading-gate:
+    get:
+      tags:
+      - Trading gate
+      summary: "Whether the user may trade, and which steps are missing"
+      operationId: getTradingGate
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TradingGateResponse"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/users/me/favorites:
+    get:
+      tags:
+      - Favorites
+      summary: "The caller's saved listings, newest first (UC-LS-09, A15)"
+      operationId: savedListings
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "400":
+          description: INVALID_CURSOR
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/users/me/consents:
+    get:
+      tags:
+      - Consents
+      summary: "Current consent for every purpose: TERMS, PRIVACY, PRECISE_LOCATION,\
+        \ PUSH_MARKETING"
+      operationId: listConsents
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ConsentResponse"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/users/me/blocks:
+    get:
+      tags:
+      - Blocks
+      summary: "List the users I blocked, most recent first"
+      operationId: listBlocked
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "400":
+          description: INVALID_CURSOR
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/users/me/badges:
+    get:
+      tags:
+      - Notification settings
+      summary: "The two numbers of the bottom navigation: unread chat messages and\
+        \ unread notifications"
+      description: The same counts are pushed on /user/queue/badges to every session
+        of the user.
+      operationId: badges
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/BadgeCounts"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/search:
+    get:
+      tags:
+      - Discovery
+      summary: "Search with keyword, filters and sort, 20 a page (UC-DC-02, A07/A08)"
+      operationId: search
+      parameters:
+      - name: q
+        in: query
+        description: Keyword; accents and case are ignored ("ao khoac" finds "Áo khoác")
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+          maxLength: 100
+          minLength: 0
+      - name: categoryId
+        in: query
+        required: false
+        schema:
+          type:
+          - integer
+          - "null"
+          format: int32
+      - name: minPrice
+        in: query
+        required: false
+        schema:
+          type:
+          - integer
+          - "null"
+          format: int64
+          minimum: 0
+      - name: maxPrice
+        in: query
+        required: false
+        schema:
+          type:
+          - integer
+          - "null"
+          format: int64
+          minimum: 0
+      - name: condition
+        in: query
+        description: "Repeat for several: condition=NEW&condition=LIKE_NEW"
+        required: false
+        schema:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+            enum:
+            - NEW
+            - LIKE_NEW
+            - USED
+            - WORN
+      - name: freeOnly
+        in: query
+        description: Only free items (price 0)
+        required: false
+        schema:
+          type:
+          - boolean
+          - "null"
+      - name: radiusKm
+        in: query
+        description: "1-20; outside values are clamped and flagged; default: the range\
+          \ of the center"
+        required: false
+        schema:
+          type:
+          - number
+          - "null"
+          format: double
+          exclusiveMinimum: 0
+      - name: includeSold
+        in: query
+        description: Also SOLD listings
+        required: false
+        schema:
+          type:
+          - boolean
+          - "null"
+      - name: sort
+        in: query
+        description: "NEWEST (default), NEAREST or RELEVANT"
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+          enum:
+          - NEAREST
+          - NEWEST
+          - RELEVANT
+      - name: lat
+        in: query
+        required: false
+        schema:
+          type:
+          - number
+          - "null"
+          format: double
+          maximum: 90.0
+          minimum: -90.0
+      - name: lon
+        in: query
+        required: false
+        schema:
+          type:
+          - number
+          - "null"
+          format: double
+          maximum: 180.0
+          minimum: -180.0
+      - name: rangeLevel
+        in: query
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+      - name: cursor
+        in: query
+        description: nextCursor of the previous page of the same search
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+      responses:
+        "400":
+          description: "VALIDATION_FAILED: minPrice above maxPrice, unknown category\
+            \ or sort, no center | INVALID_RANGE | INVALID_CURSOR"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security: []
+  /api/v1/notifications:
+    get:
+      tags:
+      - Notifications
+      summary: "My notifications, newest first; unread ones have read=false (A29)"
+      operationId: list_1
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "400":
+          description: INVALID_CURSOR
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/map/listings:
+    get:
+      tags:
+      - Discovery
+      summary: "Map markers for a viewport: up to 200 points, otherwise clusters (UC-DC-03,\
+        \ A09)"
+      operationId: map
+      parameters:
+      - name: south
+        in: query
+        required: true
+        schema:
+          type: number
+          format: double
+          maximum: 90.0
+          minimum: -90.0
+      - name: west
+        in: query
+        required: true
+        schema:
+          type: number
+          format: double
+          maximum: 180.0
+          minimum: -180.0
+      - name: north
+        in: query
+        required: true
+        schema:
+          type: number
+          format: double
+          maximum: 90.0
+          minimum: -90.0
+      - name: east
+        in: query
+        required: true
+        schema:
+          type: number
+          format: double
+          maximum: 180.0
+          minimum: -180.0
+      - name: zoom
+        in: query
+        description: "Map zoom level, 0-22"
+        required: true
+        schema:
+          type: integer
+          format: int32
+          maximum: 22
+          minimum: 0
+      - name: categoryId
+        in: query
+        required: false
+        schema:
+          type:
+          - integer
+          - "null"
+          format: int32
+      - name: minPrice
+        in: query
+        required: false
+        schema:
+          type:
+          - integer
+          - "null"
+          format: int64
+          minimum: 0
+      - name: maxPrice
+        in: query
+        required: false
+        schema:
+          type:
+          - integer
+          - "null"
+          format: int64
+          minimum: 0
+      - name: freeOnly
+        in: query
+        required: false
+        schema:
+          type:
+          - boolean
+          - "null"
+      responses:
+        "400":
+          description: "VALIDATION_FAILED: viewport or zoom"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security: []
+  /api/v1/listings/posting-eligibility:
+    get:
+      tags:
+      - Listings
+      summary: "Whether the caller may post now: trading gate and remaining quota\
+        \ (UC-LS-01 step 1)"
+      operationId: postingEligibility
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PostingEligibilityResponse"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/listings/me:
+    get:
+      tags:
+      - Listings
+      summary: "The caller's listings by state, with counters (UC-LS-07, A14)"
+      operationId: myListings
+      parameters:
+      - name: status
+        in: query
+        description: "Tab filter, repeatable; default every state but DELETED"
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - PENDING_REVIEW
+            - ACTIVE
+            - RESERVED
+            - SOLD
+            - HIDDEN
+            - DELETED
+            - REMOVED
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "400":
+          description: "INVALID_CURSOR | VALIDATION_FAILED: unknown status"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/listings/images/{imageId}:
+    get:
+      tags:
+      - Listing images
+      summary: Processing status of an uploaded image (UC-LS-01 A5)
+      operationId: status
+      parameters:
+      - name: imageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "404":
+          description: "IMAGE_NOT_FOUND: not one of the caller's images"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/feed:
+    get:
+      tags:
+      - Discovery
+      summary: "Nearby feed: ACTIVE and RESERVED listings, newest or bumped first,\
+        \ 20 a page (UC-DC-01, A06)"
+      description: "Centered on lat/lon (GPS or picked point) with rangeLevel, or\
+        \ on the caller's active area. Guests must send lat and lon."
+      operationId: feed
+      parameters:
+      - name: lat
+        in: query
+        description: Latitude of a GPS position or picked point; with lon
+        required: false
+        schema:
+          type:
+          - number
+          - "null"
+          format: double
+          maximum: 90.0
+          minimum: -90.0
+      - name: lon
+        in: query
+        description: Longitude; with lat
+        required: false
+        schema:
+          type:
+          - number
+          - "null"
+          format: double
+          maximum: 180.0
+          minimum: -180.0
+      - name: rangeLevel
+        in: query
+        description: "NEAR, MEDIUM or FAR (2/4/6 km) for a point; default MEDIUM"
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+      - name: cursor
+        in: query
+        description: nextCursor of the previous page
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+      responses:
+        "400":
+          description: "VALIDATION_FAILED: no center (field center) or bad values\
+            \ | INVALID_RANGE: rangeLevel | INVALID_CURSOR: reload from the first\
+            \ page"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security: []
+  /api/v1/conversations/{conversationId}:
+    get:
+      tags:
+      - Chat
+      summary: "The header of the chat screen: listing, counterpart and whether sending\
+        \ is open (A18)"
+      operationId: detail_1
+      parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "404":
+          description: "CONVERSATION_NOT_FOUND: unknown, or not a member"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/conversations/sync:
+    get:
+      tags:
+      - Chat
+      summary: "Everything missed after a reconnect, in id order (FR-CH-07)"
+      description: "Send the id of the last message received; ask again with the last\
+        \ id returned while hasMore is true. An unknown checkpoint is INVALID_CURSOR:\
+        \ reload the newest page of each conversation."
+      operationId: sync
+      parameters:
+      - name: afterMessageId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "400":
+          description: "INVALID_CURSOR: the checkpoint is above the newest message"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/chat-images/{imageId}:
+    get:
+      tags:
+      - Chat images
+      summary: Status and short-lived links of an image
+      description: The sender sees it from the upload on; the other member only once
+        a message uses it.
+      operationId: status_1
+      parameters:
+      - name: imageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "404":
+          description: "IMAGE_NOT_FOUND: not a member, or not sent yet"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/categories:
+    get:
+      tags:
+      - Discovery
+      summary: "Active categories in display order (A08, A12)"
+      operationId: categories
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategoryResponse"
+      security: []
+  /api/v1/areas/me:
+    get:
+      tags:
+      - Areas
+      summary: The caller's areas in slot order (A27)
+      operationId: listMyAreas
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AreaResponse"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/admin/users:
+    get:
+      tags:
+      - "Admin: users"
+      summary: "Search accounts by phone, email or display name, newest first"
+      operationId: searchUsers
+      parameters:
+      - name: query
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - ACTIVE
+          - SUSPENDED
+          - BANNED
+          - PENDING_DELETION
+          - DELETED
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "400":
+          description: INVALID_CURSOR
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/admin/users/{userId}:
+    get:
+      tags:
+      - "Admin: users"
+      summary: Get one account
+      operationId: getUser
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "404":
+          description: USER_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/test:
+    get:
+      tags:
+      - test-controller
+      operationId: ping
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/test/hello:
+    get:
+      tags:
+      - test-controller
+      operationId: hello
+      parameters:
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+          default: world
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+components:
+  schemas:
+    UpdateProfileRequest:
+      type: object
+      properties:
+        displayName:
+          type: string
+          description: "2-30 characters, trimmed; changeable once every 30 days"
+          example: An Nguyen
+          maxLength: 30
+          minLength: 2
+      required:
+      - displayName
+    ProfileAreaResponse:
+      type: object
+      description: One of the caller's areas (FR-ID-12). It never carries coordinates
+        (NFR-15)
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+          example: Nhà
+        localityName:
+          type: string
+          description: Public neighborhood name; null until known
+        status:
+          type: string
+          description: VERIFIED | EXPIRING | EXPIRED; EXPIRED needs renewal
+        active:
+          type: boolean
+          description: Drives the feed (FR-AR-08)
+        expiresAt:
+          type: string
+          format: date-time
+    ProfileResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        phone:
+          type: string
+        email:
+          type: string
+        displayName:
+          type: string
+        avatarUrl:
+          type: string
+        role:
+          type: string
+          enum:
+          - USER
+          - ADMIN
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - SUSPENDED
+          - BANNED
+          - PENDING_DELETION
+          - DELETED
+        areas:
+          type: array
+          description: "Areas that are not removed, in slot order; empty before the\
+            \ first verification"
+          items:
+            $ref: "#/components/schemas/ProfileAreaResponse"
+        phoneVerified:
+          type: boolean
+        emailVerified:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        displayNameChangeAllowedAt:
+          type: string
+          format: date-time
+    ChangePasswordRequest:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+          example: Secret123
+          maxLength: 200
+          minLength: 0
+        newPassword:
+          type: string
+          description: "At least 8 characters, at most 72 UTF-8 bytes, letters and\
+            \ digits"
+          example: NewSecret456
+          maxLength: 200
+          minLength: 0
+      required:
+      - currentPassword
+      - newPassword
+    UpdatePreferencesRequest:
+      type: object
+      description: Everything on A30; a PUT replaces all of it (FR-NT-03). SYSTEM
+        cannot be turned off
+      properties:
+        chatPush:
+          type: boolean
+        tradePush:
+          type: boolean
+        keywordAlertPush:
+          type: boolean
+        marketingPush:
+          type: boolean
+          description: true only with the PUSH_MARKETING consent
+        systemPush:
+          type: boolean
+          description: "Must be true: SYSTEM and security notices cannot be turned\
+            \ off"
+        dndEnabled:
+          type: boolean
+        dndStart:
+          type: string
+          format: time-local
+          example: 22:00
+        dndEnd:
+          type: string
+          format: time-local
+          description: "May be earlier than the start: the window crosses midnight"
+          example: 07:00
+        timeZone:
+          type: string
+          example: Asia/Ho_Chi_Minh
+          minLength: 1
+        version:
+          type: integer
+          format: int64
+          description: The version read with the preferences; a stale one is 409
+          minimum: 0
+      required:
+      - chatPush
+      - dndEnabled
+      - dndEnd
+      - dndStart
+      - keywordAlertPush
+      - marketingPush
+      - systemPush
+      - timeZone
+      - tradePush
+      - version
+    PreferencesView:
+      type: object
+      properties:
+        chatPush:
+          type: boolean
+        tradePush:
+          type: boolean
+        keywordAlertPush:
+          type: boolean
+        marketingPush:
+          type: boolean
+        systemPush:
+          type: boolean
+        dndEnabled:
+          type: boolean
+        dndStart:
+          type: string
+          example: 22:00
+        dndEnd:
+          type: string
+          example: 07:00
+        timeZone:
+          type: string
+          example: Asia/Ho_Chi_Minh
+        marketingConsentGranted:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+    LocationConsentRequest:
+      type: object
+      properties:
+        termsVersion:
+          type: string
+          description: Must equal currentTermsVersion from GET
+          example: "1.0"
+          maxLength: 20
+          minLength: 0
+      required:
+      - termsVersion
+    LocationConsentResponse:
+      type: object
+      properties:
+        granted:
+          type: boolean
+        termsVersion:
+          type: string
+        consentedAt:
+          type: string
+          format: date-time
+        withdrawnAt:
+          type: string
+          format: date-time
+        currentTermsVersion:
+          type: string
+    ChangeEmailRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          example: an.nguyen@example.com
+          maxLength: 254
+          minLength: 0
+      required:
+      - email
+    ConsentResponse:
+      type: object
+      properties:
+        purpose:
+          type: string
+          enum:
+          - TERMS
+          - PRIVACY
+          - PRECISE_LOCATION
+          - PUSH_MARKETING
+        granted:
+          type: boolean
+        policyVersion:
+          type: string
+        grantedAt:
+          type: string
+          format: date-time
+        withdrawnAt:
+          type: string
+          format: date-time
+    ConfirmAvatarRequest:
+      type: object
+      properties:
+        objectKey:
+          type: string
+          description: objectKey returned by the upload-url step
+          example: avatars/1b0c6f1e-0000-4000-8000-000000000000/7f3e6a2b-0000-4000-8000-000000000000.jpg
+          maxLength: 200
+          minLength: 0
+      required:
+      - objectKey
+    EditListingRequest:
+      type: object
+      description: "Every field but the area (UC-LS-02, A12). Send the whole form\
+        \ back"
+      properties:
+        version:
+          type: integer
+          format: int64
+          description: The version the seller edited; a newer one is 409 CONCURRENT_MODIFICATION
+        title:
+          type: string
+          maxLength: 100
+          minLength: 0
+        description:
+          type: string
+          maxLength: 2000
+          minLength: 0
+        condition:
+          type: string
+          enum:
+          - NEW
+          - LIKE_NEW
+          - USED
+          - WORN
+        priceVnd:
+          type: integer
+          format: int64
+          maximum: 1000000000
+          minimum: 0
+        acceptOffers:
+          type: boolean
+        meetingSpot:
+          type: string
+          maxLength: 100
+          minLength: 0
+        categoryId:
+          type: integer
+          format: int32
+        latitude:
+          type: number
+          format: double
+          description: A moved pin must stay inside the listing's area
+          maximum: 90
+          minimum: -90
+        longitude:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+        imageIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 10
+          minItems: 1
+      required:
+      - categoryId
+      - condition
+      - imageIds
+      - latitude
+      - longitude
+      - priceVnd
+      - title
+      - version
+    ListingImageResponse:
+      type: object
+      description: Short-lived URLs of the WebP derivatives; the original is never
+        served (FR-LS-02)
+      properties:
+        id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+          format: int32
+          description: 1 = cover
+        thumbnailUrl:
+          type: string
+          description: 320 px
+        largeUrl:
+          type: string
+          description: 1080 px
+    OwnerListingResponse:
+      type: object
+      description: "The caller's own listing after a change (A12, A14), with its exact\
+        \ pin"
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - PENDING_REVIEW
+          - ACTIVE
+          - RESERVED
+          - SOLD
+          - HIDDEN
+          - DELETED
+          - REMOVED
+        hiddenReason:
+          type: string
+          description: "OWNER, AREA_REMOVED or SANCTION while HIDDEN"
+          enum:
+          - OWNER
+          - AREA_REMOVED
+          - SANCTION
+        categoryId:
+          type: integer
+          format: int32
+        areaId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        condition:
+          type: string
+          enum:
+          - NEW
+          - LIKE_NEW
+          - USED
+          - WORN
+        priceVnd:
+          type: integer
+          format: int64
+        free:
+          type: boolean
+        acceptOffers:
+          type: boolean
+        meetingSpot:
+          type: string
+        pin:
+          $ref: "#/components/schemas/PointResponse"
+          description: Exact pin; only ever returned to the owner
+        publicPoint:
+          $ref: "#/components/schemas/PointResponse"
+          description: Blurred point everyone else sees
+        localityName:
+          type: string
+        images:
+          type: array
+          items:
+            $ref: "#/components/schemas/ListingImageResponse"
+        views:
+          type: integer
+          format: int32
+        favorites:
+          type: integer
+          format: int32
+        chats:
+          type: integer
+          format: int32
+        bumpCount:
+          type: integer
+          format: int32
+        bumpedAt:
+          type: string
+          format: date-time
+        nextBumpAllowedAt:
+          type: string
+          format: date-time
+          description: When the next bump is allowed; null before the first bump
+        publishedAt:
+          type: string
+          format: date-time
+        soldAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+          description: Send it back with the next change
+    PointResponse:
+      type: object
+      properties:
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+    RegisterDeviceRequest:
+      type: object
+      description: The FCM token of this installation (FR-NT-02). Send it after login
+        and whenever FCM rotates it
+      properties:
+        fcmToken:
+          type: string
+          description: Registration token from FirebaseMessaging
+          minLength: 1
+        platform:
+          type: string
+          enum:
+          - ANDROID
+          - WEB
+          example: ANDROID
+          minLength: 1
+        appVersion:
+          type: string
+          example: 1.4.2
+      required:
+      - fcmToken
+      - platform
+    DeviceResponse:
+      type: object
+      description: The device whose token is now registered
+      properties:
+        deviceId:
+          type: string
+        platform:
+          type: string
+    MarkReadRequest:
+      type: object
+      description: The newest message the reader has seen (FR-CH-06); an older marker
+        is ignored
+      properties:
+        lastReadMessageId:
+          type: integer
+          format: int64
+          example: 1042
+          minimum: 0
+      required:
+      - lastReadMessageId
+    SelectActiveAreaRequest:
+      type: object
+      properties:
+        areaId:
+          type: string
+          format: uuid
+        rangeLevel:
+          type: string
+          description: "NEAR 2 km, MEDIUM 4 km or FAR 6 km"
+          enum:
+          - NEAR
+          - MEDIUM
+          - FAR
+          example: MEDIUM
+          minLength: 1
+      required:
+      - areaId
+      - rangeLevel
+    AreaResponse:
+      type: object
+      description: An area of the caller. It never carries coordinates (NFR-15)
+      properties:
+        id:
+          type: string
+          format: uuid
+        slot:
+          type: integer
+          format: int32
+          description: 1 or 2
+        label:
+          type: string
+          example: Nhà
+        localityName:
+          type: string
+          description: Public neighborhood name; null until known
+        status:
+          type: string
+          description: VERIFIED and EXPIRING unlock trading; EXPIRED needs renewal
+          enum:
+          - VERIFIED
+          - EXPIRING
+          - EXPIRED
+          - REMOVED
+        rangeLevel:
+          type: string
+          enum:
+          - NEAR
+          - MEDIUM
+          - FAR
+        active:
+          type: boolean
+          description: Drives the feed (FR-AR-08)
+        verifiedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: verifiedAt + 30 days
+    AvatarUploadUrlRequest:
+      type: object
+      properties:
+        contentType:
+          type: string
+          description: "image/jpeg (also image/jpg), image/png or image/webp"
+          example: image/jpeg
+          maxLength: 50
+          minLength: 0
+        sizeBytes:
+          type: integer
+          format: int64
+          description: "File size in bytes, at most image.max_bytes (5 MB)"
+          example: 204800
+          exclusiveMinimum: 0
+      required:
+      - contentType
+    AvatarUploadUrlResponse:
+      type: object
+      properties:
+        objectKey:
+          type: string
+        uploadUrl:
+          type: string
+        method:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        requiredHeaders:
+          type: object
+          additionalProperties:
+            type: string
+    CreateListingRequest:
+      type: object
+      description: "A new listing (UC-LS-01, A12)"
+      properties:
+        areaId:
+          type: string
+          format: uuid
+          description: One of the caller's VERIFIED or EXPIRING areas; it never changes
+        title:
+          type: string
+          description: 5-100 characters
+          example: Áo khoác da nam
+          maxLength: 100
+          minLength: 0
+        description:
+          type: string
+          description: At most 2 000 characters; line breaks kept
+          maxLength: 2000
+          minLength: 0
+        condition:
+          type: string
+          enum:
+          - NEW
+          - LIKE_NEW
+          - USED
+          - WORN
+        priceVnd:
+          type: integer
+          format: int64
+          description: "Whole VND, 0-1 000 000 000; 0 = given away"
+          example: 150000
+          maximum: 1000000000
+          minimum: 0
+        acceptOffers:
+          type: boolean
+          description: "false: offers must match the price (FR-TX-01); default true"
+        meetingSpot:
+          type: string
+          description: At most 100 characters
+          example: Cổng KTX khu A
+          maxLength: 100
+          minLength: 0
+        categoryId:
+          type: integer
+          format: int32
+          example: 1
+        latitude:
+          type: number
+          format: double
+          description: "Exact pin, private; within 1 500 m of the area center"
+          maximum: 90
+          minimum: -90
+        longitude:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+        imageIds:
+          type: array
+          description: 1-10 READY image ids in display order; the first is the cover
+          items:
+            type: string
+            format: uuid
+          maxItems: 10
+          minItems: 1
+      required:
+      - areaId
+      - categoryId
+      - condition
+      - imageIds
+      - latitude
+      - longitude
+      - priceVnd
+      - title
+    VersionRequest:
+      type: object
+      description: "The listing version the seller saw (optimistic lock, FR-LS-13)"
+      properties:
+        version:
+          type: integer
+          format: int64
+      required:
+      - version
+    ImageStatusResponse:
+      type: object
+      description: Poll until READY (use the image) or REJECTED (upload again) (UC-SY-10)
+      properties:
+        imageId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - UPLOADING
+          - READY
+          - REJECTED
+        rejectReason:
+          type: string
+          description: Only when REJECTED
+          enum:
+          - TYPE_MISMATCH
+          - UNSUPPORTED_TYPE
+          - TOO_LARGE
+          - DECODE_ERROR
+        thumbnailUrl:
+          type: string
+          description: "320 px preview, only when READY"
+    UploadUrlRequest:
+      type: object
+      description: "One image to upload (FR-LS-02, A13)"
+      properties:
+        contentType:
+          type: string
+          description: "image/jpeg, image/png or image/webp; convert HEIC to JPEG\
+            \ first"
+          example: image/jpeg
+          minLength: 1
+        sizeBytes:
+          type: integer
+          format: int64
+          description: At most 5 242 880 bytes
+          example: 2048000
+          exclusiveMinimum: 0
+      required:
+      - contentType
+      - sizeBytes
+    UploadTicketResponse:
+      type: object
+      description: "Upload the bytes with PUT to uploadUrl and Content-Type = contentType,\
+        \ then call complete"
+      properties:
+        imageId:
+          type: string
+          format: uuid
+        uploadUrl:
+          type: string
+        uploadMethod:
+          type: string
+          example: PUT
+        contentType:
+          type: string
+          example: image/jpeg
+        expiresAt:
+          type: string
+          format: date-time
+        maxSizeBytes:
+          type: integer
+          format: int64
+    OpenConversationRequest:
+      type: object
+      description: "Open the conversation about a listing (FR-CH-01, A10 \"Chat\")"
+      properties:
+        listingId:
+          type: string
+          format: uuid
+      required:
+      - listingId
+    ConversationView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        listing:
+          $ref: "#/components/schemas/ListingBrief"
+        counterpart:
+          $ref: "#/components/schemas/CounterpartBrief"
+        lastMessagePreview:
+          type: string
+        lastMessageAt:
+          type: string
+          format: date-time
+        unreadCount:
+          type: integer
+          format: int32
+          description: Messages after the reader's marker that the counterpart sent
+        sendOpen:
+          type: boolean
+        closedNotice:
+          type: string
+        sortAt:
+          type: string
+          format: date-time
+    CounterpartBrief:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        avatarUrl:
+          type: string
+        deleted:
+          type: boolean
+    ListingBrief:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        status:
+          type: string
+          example: ACTIVE
+        priceVnd:
+          type: integer
+          format: int64
+        coverThumbnailUrl:
+          type: string
+    PointRequest:
+      type: object
+      description: "A meeting point chosen on A13 (FR-CH-05), inside Vietnam"
+      properties:
+        latitude:
+          type: number
+          format: double
+          example: 10.7769
+        longitude:
+          type: number
+          format: double
+          example: 106.7009
+        placeName:
+          type: string
+          description: 1 to 100 characters
+          example: Công viên 23/9
+    SendMessageRequest:
+      type: object
+      description: A message to send. TEXT needs body; IMAGE needs imageIds (1 to
+        5 READY images of this conversation); LOCATION needs point. The same clientMsgId
+        is stored once (FR-CH-02)
+      properties:
+        clientMsgId:
+          type: string
+          format: uuid
+          description: Generated by the app for every message; a repeat returns the
+            stored message
+        type:
+          type: string
+          enum:
+          - TEXT
+          - IMAGE
+          - LOCATION
+        body:
+          type: string
+          description: 1 to 1 000 characters
+          example: Còn hàng không bạn?
+        imageIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        point:
+          $ref: "#/components/schemas/PointRequest"
+      required:
+      - clientMsgId
+      - type
+    ImageView:
+      type: object
+      properties:
+        url:
+          type: string
+        thumbnailUrl:
+          type: string
+        width:
+          type: integer
+          format: int32
+        height:
+          type: integer
+          format: int32
+    LocationView:
+      type: object
+      properties:
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        placeName:
+          type: string
+    MessageView:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: "Increases with every message of every conversation: the sync\
+            \ checkpoint (FR-CH-07)"
+          example: 1042
+        conversationId:
+          type: string
+          format: uuid
+        senderId:
+          type: string
+          format: uuid
+          description: Null for SYSTEM messages
+        type:
+          type: string
+          enum:
+          - TEXT
+          - IMAGE
+          - LOCATION
+          - SYSTEM
+        body:
+          type: string
+        images:
+          type: array
+          description: "IMAGE: short-lived download links, usable only by the two\
+            \ members"
+          items:
+            $ref: "#/components/schemas/ImageView"
+        location:
+          $ref: "#/components/schemas/LocationView"
+          description: "LOCATION: the meeting point the two members agreed on"
+        system:
+          $ref: "#/components/schemas/SystemView"
+          description: "SYSTEM: what happened, for the app to style the note"
+        clientMsgId:
+          type: string
+          format: uuid
+          description: The id the sender generated; absent on SYSTEM messages
+        createdAt:
+          type: string
+          format: date-time
+    SystemView:
+      type: object
+      properties:
+        kind:
+          type: string
+        facts:
+          type: object
+          additionalProperties: {}
+    ImageStatusView:
+      type: object
+      properties:
+        imageId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - UPLOADING
+          - READY
+          - REJECTED
+        rejectReason:
+          type: string
+        thumbnailUrl:
+          type: string
+        url:
+          type: string
+    ChatImageUploadRequest:
+      type: object
+      description: "One image to send in a conversation (FR-CH-04, A18)"
+      properties:
+        conversationId:
+          type: string
+          format: uuid
+        contentType:
+          type: string
+          description: "image/jpeg, image/png or image/webp; convert HEIC to JPEG\
+            \ first"
+          example: image/jpeg
+          minLength: 1
+        sizeBytes:
+          type: integer
+          format: int64
+          description: At most 5 242 880 bytes
+          example: 2048000
+          exclusiveMinimum: 0
+      required:
+      - contentType
+      - conversationId
+      - sizeBytes
+    UploadTicket:
+      type: object
+      properties:
+        imageId:
+          type: string
+          format: uuid
+        uploadUrl:
+          type: string
+        uploadMethod:
+          type: string
+        contentType:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        maxSizeBytes:
+          type: integer
+          format: int64
+    RegisterRequest:
+      type: object
+      properties:
+        phone:
+          type: string
+          description: "Same number the code was sent to; 0912345678, 84912345678\
+            \ or +84912345678"
+          example: "0912345678"
+          maxLength: 20
+          minLength: 0
+        challengeId:
+          type: string
+          format: uuid
+          description: From POST /auth/register/otp
+        otp:
+          type: string
+          description: 6-digit SMS code
+          example: "123456"
+          minLength: 1
+          pattern: "[0-9]{6}"
+        password:
+          type: string
+          description: "At least 8 characters, at most 72 UTF-8 bytes, letters and\
+            \ digits"
+          example: Secret123
+          maxLength: 200
+          minLength: 0
+        displayName:
+          type: string
+          example: An Nguyen
+          maxLength: 30
+          minLength: 2
+        termsVersion:
+          type:
+          - string
+          - "null"
+          description: Accepted Terms version; leave out when not accepted
+          example: "1.0"
+          maxLength: 20
+          minLength: 0
+        privacyVersion:
+          type:
+          - string
+          - "null"
+          description: Accepted Privacy Policy version; leave out when not accepted
+          example: "1.0"
+          maxLength: 20
+          minLength: 0
+        pushMarketing:
+          type:
+          - boolean
+          - "null"
+          description: Optional consent to marketing pushes
+          example: false
+      required:
+      - challengeId
+      - displayName
+      - otp
+      - password
+      - phone
+    RegistrationResponse:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        phone:
+          type: string
+        tokens:
+          $ref: "#/components/schemas/TokenResponse"
+    TokenResponse:
+      type: object
+      properties:
+        tokenType:
+          type: string
+        accessToken:
+          type: string
+        accessTokenExpiresAt:
+          type: string
+          format: date-time
+        refreshToken:
+          type: string
+        refreshTokenExpiresAt:
+          type: string
+          format: date-time
+    SendOtpRequest:
+      type: object
+      properties:
+        phone:
+          type: string
+          description: "Vietnamese mobile number; spaces, dots and dashes allowed"
+          example: 0912 345 678
+          maxLength: 20
+          minLength: 0
+      required:
+      - phone
+    OtpChallengeResponse:
+      type: object
+      properties:
+        challengeId:
+          type: string
+          format: uuid
+        expiresInSeconds:
+          type: integer
+          format: int64
+        resendAfterSeconds:
+          type: integer
+          format: int64
+    RefreshTokenRequest:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+          example: q3nV7m...
+          maxLength: 100
+          minLength: 0
+      required:
+      - refreshToken
+    VerifyResetCodeRequest:
+      type: object
+      properties:
+        challengeId:
+          type: string
+          format: uuid
+          description: From POST /auth/password/forgot
+        phone:
+          type: string
+          example: "0912345678"
+          maxLength: 20
+          minLength: 0
+        otp:
+          type: string
+          example: "123456"
+          minLength: 1
+          pattern: "[0-9]{6}"
+      required:
+      - challengeId
+      - otp
+      - phone
+    PasswordResetTokenResponse:
+      type: object
+      properties:
+        resetToken:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    ResetPasswordRequest:
+      type: object
+      properties:
+        resetToken:
+          type: string
+          description: From verify-otp or the email link
+          maxLength: 100
+          minLength: 0
+        newPassword:
+          type: string
+          example: NewSecret456
+          maxLength: 200
+          minLength: 0
+      required:
+      - newPassword
+      - resetToken
+    ForgotPasswordRequest:
+      type: object
+      properties:
+        identifier:
+          type: string
+          description: Phone number (SMS code) or a verified email (reset link)
+          example: "0912345678"
+          maxLength: 254
+          minLength: 0
+      required:
+      - identifier
+    PasswordResetStartedResponse:
+      type: object
+      properties:
+        channel:
+          type: string
+        challengeId:
+          type: string
+          format: uuid
+        expiresInSeconds:
+          type: integer
+          format: int64
+        resendAfterSeconds:
+          type: integer
+          format: int64
+    LogoutRequest:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+          example: q3nV7m...
+          maxLength: 100
+          minLength: 0
+        fcmToken:
+          type:
+          - string
+          - "null"
+          description: Push token of this device; its pushes stop
+          maxLength: 300
+          minLength: 0
+      required:
+      - refreshToken
+    LoginRequest:
+      type: object
+      properties:
+        identifier:
+          type: string
+          description: Phone number or a verified email
+          example: "0912345678"
+          maxLength: 254
+          minLength: 0
+        password:
+          type: string
+          example: Secret123
+          maxLength: 200
+          minLength: 0
+      required:
+      - identifier
+      - password
+    VerifyEmailRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          description: token query parameter of the email link
+          maxLength: 100
+          minLength: 0
+      required:
+      - token
+    DeviceSignalsPayload:
+      type: object
+      description: Device signals read by the app. Send null for a signal that could
+        not be read; signals are stored for moderators and never reject the verification
+        (FR-AR-05)
+      properties:
+        emulator:
+          type: boolean
+          description: Running on an emulator
+        rooted:
+          type: boolean
+          description: The device is rooted
+        developerOptions:
+          type: boolean
+          description: Developer options are on
+        mockLocationApp:
+          type: boolean
+          description: A mock-location app is installed
+    RenewAreaRequest:
+      type: object
+      properties:
+        latitude:
+          type: number
+          format: double
+          example: 10.87
+          maximum: 90
+          minimum: -90
+        longitude:
+          type: number
+          format: double
+          example: 106.8031
+          maximum: 180
+          minimum: -180
+        accuracyMeters:
+          type: number
+          format: double
+          description: "Horizontal accuracy reported by the OS, in meters; over 100\
+            \ is rejected"
+          example: 12.5
+          minimum: 0
+        fixTime:
+          type: string
+          format: date-time
+          description: When the GPS fix was taken; older than 120 s is rejected
+          example: 2026-11-22T02:00:00Z
+        mockLocation:
+          type: boolean
+          description: The OS mock-location flag; true is rejected
+        deviceSignals:
+          $ref: "#/components/schemas/DeviceSignalsPayload"
+        appVersion:
+          type: string
+          example: 1.0.0
+          maxLength: 20
+          minLength: 0
+      required:
+      - accuracyMeters
+      - fixTime
+      - latitude
+      - longitude
+      - mockLocation
+    AreaVerificationResponse:
+      type: object
+      properties:
+        area:
+          $ref: "#/components/schemas/AreaResponse"
+        renewal:
+          type: boolean
+          description: True when an existing area was renewed instead of a new one
+            created (the fix was within 1 500 m of it)
+    VerifyAreaRequest:
+      type: object
+      properties:
+        latitude:
+          type: number
+          format: double
+          example: 10.87
+          maximum: 90
+          minimum: -90
+        longitude:
+          type: number
+          format: double
+          example: 106.8031
+          maximum: 180
+          minimum: -180
+        accuracyMeters:
+          type: number
+          format: double
+          description: "Horizontal accuracy reported by the OS, in meters; over 100\
+            \ is rejected"
+          example: 12.5
+          minimum: 0
+        fixTime:
+          type: string
+          format: date-time
+          description: When the GPS fix was taken; older than 120 s is rejected
+          example: 2026-11-22T02:00:00Z
+        mockLocation:
+          type: boolean
+          description: The OS mock-location flag; true is rejected
+        deviceSignals:
+          $ref: "#/components/schemas/DeviceSignalsPayload"
+        appVersion:
+          type: string
+          example: 1.0.0
+          maxLength: 20
+          minLength: 0
+        label:
+          type: string
+          description: "The user's name for the area; \"Khu vực {slot}\" when absent"
+          example: Nhà
+          maxLength: 30
+          minLength: 0
+          pattern: .*\S.*
+        replaceAreaId:
+          type: string
+          format: uuid
+          description: Replace this area of the user instead of adding one (UC-AR-03)
+      required:
+      - accuracyMeters
+      - fixTime
+      - latitude
+      - longitude
+      - mockLocation
+    UnlockUserRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          description: Stored in the audit log
+          example: Appeal accepted
+          maxLength: 200
+          minLength: 0
+      required:
+      - reason
+    AdminUserResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        phone:
+          type: string
+        email:
+          type: string
+        displayName:
+          type: string
+        role:
+          type: string
+          enum:
+          - USER
+          - ADMIN
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - SUSPENDED
+          - BANNED
+          - PENDING_DELETION
+          - DELETED
+        suspendedUntil:
+          type: string
+          format: date-time
+        deletionRequestedAt:
+          type: string
+          format: date-time
+        phoneVerified:
+          type: boolean
+        emailVerified:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    SuspendUserRequest:
+      type: object
+      properties:
+        days:
+          type: integer
+          format: int32
+          description: "Suspension length in days: 1, 7 or 30"
+          example: 7
+        reason:
+          type: string
+          description: Stored in the audit log and shown to the user
+          example: Spam
+          maxLength: 200
+          minLength: 0
+      required:
+      - reason
+    LockUserRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          description: Stored in the audit log and shown to the user
+          example: Repeated scam reports
+          maxLength: 200
+          minLength: 0
+      required:
+      - reason
+    RenameAreaRequest:
+      type: object
+      properties:
+        label:
+          type: string
+          example: Công ty
+          maxLength: 30
+          minLength: 0
+      required:
+      - label
+    PublicProfileResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        avatarUrl:
+          type: string
+        phoneVerified:
+          type: boolean
+        joinedAt:
+          type: string
+          format: date-time
+        deleted:
+          type: boolean
+        localityName:
+          type: string
+          description: "Area label: the public neighborhood name, never a coordinate\
+            \ (FR-ID-13); null when unknown, when no area is valid, or for a deleted\
+            \ account"
+    CursorPageListingCardResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ListingCardResponse"
+        nextCursor:
+          type: string
+        hasMore:
+          type: boolean
+    ListingCardResponse:
+      type: object
+      description: Result card (FR-DC-05); never a location
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        priceVnd:
+          type: integer
+          format: int64
+        free:
+          type: boolean
+          description: Show Mien phi when true
+        status:
+          type: string
+          description: RESERVED shows a label; SOLD only when includeSold
+          enum:
+          - PENDING_REVIEW
+          - ACTIVE
+          - RESERVED
+          - SOLD
+          - HIDDEN
+          - DELETED
+          - REMOVED
+        coverThumbnailUrl:
+          type: string
+          description: "320 px; null: show a placeholder"
+        distanceMeters:
+          type: integer
+          format: int64
+          description: "Rounded to 100 m; show m below 1 km, km with one decimal from\
+            \ 1 km"
+        localityName:
+          type: string
+          description: Neighborhood label; null until known
+        postedAt:
+          type: string
+          format: date-time
+          description: Posted or last bumped
+        sellerTier:
+          type: string
+          enum:
+          - NEW
+          - CAUTION
+          - STANDARD
+          - TRUSTED
+          - HIGHLY_TRUSTED
+    TradingGateResponse:
+      type: object
+      properties:
+        open:
+          type: boolean
+          description: "True when the user may post listings, open chats and make\
+            \ offers"
+        failures:
+          type: array
+          description: Unmet conditions in FR-ID-20 order; empty when open
+          items:
+            type: string
+            enum:
+            - ACCOUNT_RESTRICTED
+            - PHONE_NOT_VERIFIED
+            - NO_VALID_AREA
+            - AREA_EXPIRED
+            - CONSENT_MISSING
+    CursorPageFavoriteResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FavoriteResponse"
+        nextCursor:
+          type: string
+        hasMore:
+          type: boolean
+    FavoriteResponse:
+      type: object
+      description: A saved listing on A15 (FR-LS-12)
+      properties:
+        listingId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        priceVnd:
+          type: integer
+          format: int64
+        free:
+          type: boolean
+        status:
+          type: string
+          enum:
+          - PENDING_REVIEW
+          - ACTIVE
+          - RESERVED
+          - SOLD
+          - HIDDEN
+          - DELETED
+          - REMOVED
+        available:
+          type: boolean
+          description: "false: grey it out as no longer available"
+        coverThumbnailUrl:
+          type: string
+        savedAt:
+          type: string
+          format: date-time
+    BlockedUserResponse:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        avatarUrl:
+          type: string
+        blockedAt:
+          type: string
+          format: date-time
+    CursorPageBlockedUserResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BlockedUserResponse"
+        nextCursor:
+          type: string
+        hasMore:
+          type: boolean
+    BadgeCounts:
+      type: object
+      properties:
+        chatUnread:
+          type: integer
+          format: int32
+          example: 3
+        notificationUnread:
+          type: integer
+          format: int32
+          example: 1
+    ListingPageResponse:
+      type: object
+      description: One page of the feed (FR-DC-01) or of a search (FR-DC-02)
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ListingCardResponse"
+        nextCursor:
+          type: string
+          description: Pass back as cursor for the next page; null on the last page
+        hasMore:
+          type: boolean
+        radiusMeters:
+          type: integer
+          format: int32
+          description: Radius actually searched
+        radiusAdjusted:
+          type: boolean
+          description: The requested radius was outside 1-20 km and was clamped (FR-DC-06)
+        suggestWiderRadius:
+          type: boolean
+          description: "Nothing found: offer to widen the radius (FR-DC-06)"
+    CursorPageNotificationView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/NotificationView"
+        nextCursor:
+          type: string
+        hasMore:
+          type: boolean
+    NotificationView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        category:
+          type: string
+          example: TRADE
+        type:
+          type: string
+          example: OFFER_RECEIVED
+        title:
+          type: string
+        body:
+          type: string
+        deepLink:
+          type: string
+        read:
+          type: boolean
+        readAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+    Cluster:
+      type: object
+      properties:
+        listings:
+          type: integer
+          format: int64
+          description: Listings in the cluster
+        center:
+          $ref: "#/components/schemas/PointResponse"
+    MapResponse:
+      type: object
+      description: "A09 markers (FR-DC-07): points when at most 200 listings are in\
+        \ view, else clusters only"
+      properties:
+        points:
+          type: array
+          items:
+            $ref: "#/components/schemas/Point"
+        clusters:
+          type: array
+          items:
+            $ref: "#/components/schemas/Cluster"
+    Point:
+      type: object
+      properties:
+        listingId:
+          type: string
+          format: uuid
+        priceVnd:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+          - PENDING_REVIEW
+          - ACTIVE
+          - RESERVED
+          - SOLD
+          - HIDDEN
+          - DELETED
+          - REMOVED
+        location:
+          $ref: "#/components/schemas/PointResponse"
+          description: Blurred public point
+    Action:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        reason:
+          type: string
+          enum:
+          - LOGIN_REQUIRED
+          - OWN_LISTING
+          - LISTING_NOT_AVAILABLE
+          - TRADING_GATE_FAILED
+          - LISTING_AREA_EXPIRED
+          - OUT_OF_RANGE
+        gateFailures:
+          type: array
+          description: "Trading gate conditions to fix, only for TRADING_GATE_FAILED"
+          items:
+            type: string
+    Actions:
+      type: object
+      description: "Each button: enabled, or disabled with the reason to show and\
+        \ act on"
+      properties:
+        ownListing:
+          type: boolean
+          description: Show edit actions instead of Chat and Offer
+        chat:
+          $ref: "#/components/schemas/Action"
+        offer:
+          $ref: "#/components/schemas/Action"
+        save:
+          $ref: "#/components/schemas/Action"
+        report:
+          $ref: "#/components/schemas/Action"
+    ListingDetailResponse:
+      type: object
+      description: A10 listing detail (FR-DC-08)
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - PENDING_REVIEW
+          - ACTIVE
+          - RESERVED
+          - SOLD
+          - HIDDEN
+          - DELETED
+          - REMOVED
+        hiddenReason:
+          type: string
+          description: Only for the owner
+          enum:
+          - OWNER
+          - AREA_REMOVED
+          - SANCTION
+        categoryId:
+          type: integer
+          format: int32
+        title:
+          type: string
+        description:
+          type: string
+        condition:
+          type: string
+          enum:
+          - NEW
+          - LIKE_NEW
+          - USED
+          - WORN
+        priceVnd:
+          type: integer
+          format: int64
+        free:
+          type: boolean
+        acceptOffers:
+          type: boolean
+        meetingSpot:
+          type: string
+        images:
+          type: array
+          description: 1080 px images in order
+          items:
+            $ref: "#/components/schemas/ListingImageResponse"
+        publicPoint:
+          $ref: "#/components/schemas/PointResponse"
+          description: Blurred point for the mini map
+        pin:
+          $ref: "#/components/schemas/PointResponse"
+          description: "Exact pin, only for the owner (FR-LS-03)"
+        distanceMeters:
+          type: integer
+          format: int64
+          description: Rounded to 100 m; null without a center
+        localityName:
+          type: string
+        seller:
+          $ref: "#/components/schemas/Seller"
+        views:
+          type: integer
+          format: int32
+        favorites:
+          type: integer
+          format: int32
+        savedByViewer:
+          type: boolean
+          description: The caller saved it
+        postedAt:
+          type: string
+          format: date-time
+        soldAt:
+          type: string
+          format: date-time
+        actions:
+          $ref: "#/components/schemas/Actions"
+        version:
+          type: integer
+          format: int64
+    Seller:
+      type: object
+      description: "Name and avatar come from GET /users/{sellerId}"
+      properties:
+        id:
+          type: string
+          format: uuid
+        tier:
+          type: string
+          enum:
+          - NEW
+          - CAUTION
+          - STANDARD
+          - TRUSTED
+          - HIGHLY_TRUSTED
+        score:
+          type: number
+          description: 0-100; null until the seller has a score (baseline 50)
+    PostingEligibilityResponse:
+      type: object
+      description: "UC-LS-01 step 1: whether the caller may post now and why not"
+      properties:
+        canPost:
+          type: boolean
+        gateFailures:
+          type: array
+          description: Trading gate conditions to fix (FR-ID-20); empty when open
+          items:
+            type: string
+        remainingToday:
+          type: integer
+          format: int32
+          description: Posts left in the rolling 24 h window; null once the seller
+            has a completed transaction
+        dailyLimit:
+          type: integer
+          format: int32
+          example: 3
+        remainingOpen:
+          type: integer
+          format: int32
+          description: Open listings still allowed
+        maxOpenListings:
+          type: integer
+          format: int32
+          example: 30
+    Item:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - PENDING_REVIEW
+          - ACTIVE
+          - RESERVED
+          - SOLD
+          - HIDDEN
+          - DELETED
+          - REMOVED
+        hiddenReason:
+          type: string
+          enum:
+          - OWNER
+          - AREA_REMOVED
+          - SANCTION
+        title:
+          type: string
+        priceVnd:
+          type: integer
+          format: int64
+        free:
+          type: boolean
+        coverThumbnailUrl:
+          type: string
+          description: "null: show a placeholder"
+        views:
+          type: integer
+          format: int32
+        chats:
+          type: integer
+          format: int32
+        favorites:
+          type: integer
+          format: int32
+        openOffers:
+          type: integer
+          format: int32
+          description: OFFERED transactions; 0 until the transaction module exists
+        createdAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    MyListingsResponse:
+      type: object
+      description: A14 Tin cua toi (FR-LS-11)
+      properties:
+        countsByStatus:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+          description: "Listings per state for the tabs, zeros included; DELETED is\
+            \ never shown"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+        nextCursor:
+          type: string
+        hasMore:
+          type: boolean
+    CursorPageConversationView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConversationView"
+        nextCursor:
+          type: string
+        hasMore:
+          type: boolean
+    SyncResult:
+      type: object
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/MessageView"
+        hasMore:
+          type: boolean
+    CategoryResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int32
+        code:
+          type: string
+          example: ELECTRONICS
+        name:
+          type: string
+          example: Đồ điện tử
+        iconKey:
+          type: string
+    CursorPageAdminUserResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminUserResponse"
+        nextCursor:
+          type: string
+        hasMore:
+          type: boolean
+    DeleteAccountRequest:
+      type: object
+      properties:
+        password:
+          type: string
+          description: Current password
+          example: Secret123
+          maxLength: 200
+          minLength: 0
+      required:
+      - password
+    AccountDeletionResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - SUSPENDED
+          - BANNED
+          - PENDING_DELETION
+          - DELETED
+        deleteAfter:
+          type: string
+          format: date-time
+    Problem:
+      type: object
+      additionalProperties: true
+      description: "RFC 9457 problem detail. Branch on `code`, never on `detail`.\
+        \ Some codes add members: remainingAttempts (OTP_INVALID), reason and suspendedUntil\
+        \ (ACCOUNT_SUSPENDED / ACCOUNT_BANNED), nextAllowedAt (NAME_CHANGE_TOO_SOON),\
+        \ blockers (ACCOUNT_DELETION_BLOCKED)."
+      properties:
+        code:
+          type: string
+          example: OTP_INVALID
+        status:
+          type: integer
+          format: int32
+          example: 422
+        type:
+          type: string
+          example: https://nearby.uit.edu.vn/problems/otp-invalid
+        title:
+          type: string
+          example: Unprocessable Content
+        violations:
+          type: array
+          description: Only for WEAK_PASSWORD
+          items:
+            type: object
+        errors:
+          type: array
+          description: Only for VALIDATION_FAILED
+          items:
+            type: object
+            properties:
+              message:
+                type: string
+              field:
+                type: string
+        detail:
+          type: string
+          example: The code is wrong. 4 attempts left.
+      required:
+      - code
+      - status
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
