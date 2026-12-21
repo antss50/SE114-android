@@ -15,6 +15,7 @@ import vn.edu.uit.nearby.data.remote.model.RegistrationResponse
 import vn.edu.uit.nearby.data.remote.model.ResetPasswordRequest
 import vn.edu.uit.nearby.data.remote.model.SendOtpRequest
 import vn.edu.uit.nearby.data.remote.model.TokenResponse
+import vn.edu.uit.nearby.data.remote.model.VerifyEmailRequest
 import vn.edu.uit.nearby.data.remote.model.VerifyResetCodeRequest
 
 interface AuthApiService {
@@ -57,6 +58,11 @@ interface AuthApiService {
     @POST("api/v1/auth/password/reset")
     suspend fun resetPassword(
         @Body request: ResetPasswordRequest
+    ): Response<Unit>
+
+    @POST("api/v1/auth/email-verification")
+    suspend fun verifyEmail(
+        @Body request: VerifyEmailRequest
     ): Response<Unit>
 }
 

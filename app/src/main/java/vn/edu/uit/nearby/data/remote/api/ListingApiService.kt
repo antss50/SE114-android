@@ -37,5 +37,12 @@ interface ListingApiService {
         @Query("lat") latitude: Double? = null,
         @Query("lon") longitude: Double? = null
     ): ListingDetailDto
+
+    @GET("api/v1/users/{userId}/listings")
+    suspend fun getUserListings(
+        @Path("userId") userId: String,
+        @Query("cursor") cursor: String? = null,
+        @Query("limit") limit: Int = 20
+    ): ListingPageDto
 }
 

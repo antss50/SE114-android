@@ -102,6 +102,16 @@ class FakeListingRepository : ListingRepository {
 
     override suspend fun getPublicSeller(userId: String): AppResult<PublicSeller> = sellerResult
 
+    var userListingsResult: AppResult<ListingPage> = AppResult.Success(
+        ListingPage(items = listOf(defaultCard("u1")), nextCursor = null, hasMore = false)
+    )
+
+    override suspend fun getUserListings(
+        userId: String,
+        cursor: String?,
+        limit: Int
+    ): AppResult<ListingPage> = userListingsResult
+
     companion object {
         fun defaultCard(id: String, title: String = "Xe đạp đường phố") = ListingCard(
             id = id,

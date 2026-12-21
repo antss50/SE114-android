@@ -90,6 +90,18 @@ class ListingRepositoryImpl @Inject constructor(
         userApiService.getPublicProfile(userId).toDomain()
     }
 
+    override suspend fun getUserListings(
+        userId: String,
+        cursor: String?,
+        limit: Int
+    ): AppResult<ListingPage> = safeCall {
+        listingApiService.getUserListings(
+            userId = userId,
+            cursor = cursor,
+            limit = limit
+        ).toDomain()
+    }
+
     private suspend inline fun <T> safeCall(crossinline block: suspend () -> T): AppResult<T> =
         withContext(ioDispatcher) {
             try {

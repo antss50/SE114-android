@@ -25,6 +25,10 @@ import vn.edu.uit.nearby.ui.home.HomeStubRoute
 import vn.edu.uit.nearby.ui.listing.RendezvousMapRoute
 import vn.edu.uit.nearby.ui.listing.detail.ListingDetailRoute
 import vn.edu.uit.nearby.ui.profile.ProfileStubRoute
+import vn.edu.uit.nearby.ui.profile.edit.EditProfileRoute
+import vn.edu.uit.nearby.ui.profile.publicprofile.PublicProfileRoute
+import vn.edu.uit.nearby.ui.profile.settings.BlockedUsersRoute
+import vn.edu.uit.nearby.ui.profile.settings.SettingsRoute
 
 @Serializable
 data object SplashDestination
@@ -76,6 +80,22 @@ data object HomeStubDestination
 
 @Serializable
 data object ProfileStubDestination
+
+@Serializable
+data object EditProfileDestination
+
+@Serializable
+data class SettingsDestination(
+    val verifyEmailToken: String? = null
+)
+
+@Serializable
+data object BlockedUsersDestination
+
+@Serializable
+data class PublicProfileDestination(
+    val userId: String
+)
 
 @Serializable
 data class SanctionNoticeDestination(
@@ -136,6 +156,12 @@ fun NearbyNavHost(
         if (data?.scheme == "nearby" && data.host == "reset-password") {
             val token = data.getQueryParameter("token").orEmpty()
             navController.navigate(ResetPasswordDestination(token = token)) {
+                launchSingleTop = true
+            }
+            onDeepLinkConsumed()
+        } else if (data?.scheme == "nearby" && data.host == "verify-email") {
+            val token = data.getQueryParameter("token").orEmpty()
+            navController.navigate(SettingsDestination(verifyEmailToken = token)) {
                 launchSingleTop = true
             }
             onDeepLinkConsumed()
@@ -369,8 +395,57 @@ fun NearbyNavHost(
                         popUpTo(0) { inclusive = true }
                     }
                 },
+                onOpenEditProfile = {
+                    navController.navigate(EditProfileDestination)
+                },
+                onOpenSettings = {
+                    navController.navigate(SettingsDestination())
+                },
                 onOpenRendezvousMap = {
                     navController.navigate(RendezvousMapRouteDestination)
+                }
+            )
+        }
+
+        composable<EditProfileDestination> {
+            EditProfileRoute(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<SettingsDestination>(
+            deepLinks = listOf(
+                navDeepLink<SettingsDestination>(basePath = "nearby://verify-email")
+            )
+        ) { backStackEntry ->
+            val args = backStackEntry.toRoute<SettingsDestination>()
+            SettingsRoute(
+                verifyEmailToken = args.verifyEmailToken,
+                onBack = { navController.popBackStack() },
+                onOpenBlockedUsers = {
+                    navController.navigate(BlockedUsersDestination)
+                },
+                onAccountDeletedToLogin = { message ->
+                    navController.navigate(LoginDestination(infoMessage = message)) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable<BlockedUsersDestination> {
+            BlockedUsersRoute(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<PublicProfileDestination> { backStackEntry ->
+            val args = backStackEntry.toRoute<PublicProfileDestination>()
+            PublicProfileRoute(
+                userId = args.userId,
+                onBack = { navController.popBackStack() },
+                onOpenListing = { listingId ->
+                    navController.navigate(ListingDetailDestination(listingId = listingId))
                 }
             )
         }
@@ -399,7 +474,10 @@ fun NearbyNavHost(
                 listingId = args.listingId,
                 latitude = args.latitude,
                 longitude = args.longitude,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onOpenSellerProfile = { sellerId ->
+                    navController.navigate(PublicProfileDestination(userId = sellerId))
+                }
             )
         }
     }

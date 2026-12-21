@@ -11,9 +11,11 @@ import vn.edu.uit.nearby.core.storage.TokenStore
 import vn.edu.uit.nearby.data.repository.AuthRepositoryImpl
 import vn.edu.uit.nearby.data.repository.ListingRepositoryImpl
 import vn.edu.uit.nearby.data.repository.LocationRepositoryImpl
+import vn.edu.uit.nearby.data.repository.UserAccountRepositoryImpl
 import vn.edu.uit.nearby.domain.repository.AuthRepository
 import vn.edu.uit.nearby.domain.repository.ListingRepository
 import vn.edu.uit.nearby.domain.repository.LocationRepository
+import vn.edu.uit.nearby.domain.repository.UserAccountRepository
 import vn.edu.uit.nearby.fcm.FcmTokenProvider
 import vn.edu.uit.nearby.fcm.FirebaseFcmTokenProvider
 import javax.inject.Singleton
@@ -57,4 +59,10 @@ abstract class RepositoryModule {
     abstract fun bindIdempotencyKeyGenerator(
         impl: UuidIdempotencyKeyGenerator
     ): IdempotencyKeyGenerator
+
+    @Binds
+    @Singleton
+    abstract fun bindUserAccountRepository(
+        impl: UserAccountRepositoryImpl
+    ): UserAccountRepository
 }

@@ -1,5 +1,8 @@
 package vn.edu.uit.nearby.ui.auth.onboarding
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,11 +25,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import vn.edu.uit.nearby.core.designsystem.BannerTone
+import vn.edu.uit.nearby.core.designsystem.NearbyBanner
 import vn.edu.uit.nearby.core.designsystem.NearbyCard
 import vn.edu.uit.nearby.core.designsystem.NearbyColors
 import vn.edu.uit.nearby.core.designsystem.NearbyOutlinedButton
@@ -36,10 +45,36 @@ import vn.edu.uit.nearby.core.designsystem.NearbyTheme
 @Composable
 fun LocationIntroRoute(
     onContinueToHome: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    viewModel: LocationIntroViewModel = hiltViewModel()
 ) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        viewModel.onPermissionResult()
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.events.collect { event ->
+            when (event) {
+                LocationIntroEvent.RequestLocationPermission -> {
+                    permissionLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION
+                        )
+                    )
+                }
+                LocationIntroEvent.NavigateHome -> onContinueToHome()
+            }
+        }
+    }
+
     LocationIntroScreen(
-        onContinue = onContinueToHome,
+        state = uiState,
+        onContinue = viewModel::acceptConsent,
         onSkip = onContinueToHome,
         modifier = modifier
     )
@@ -47,6 +82,7 @@ fun LocationIntroRoute(
 
 @Composable
 fun LocationIntroScreen(
+    state: LocationIntroUiState,
     onContinue: () -> Unit,
     onSkip: () -> Unit,
     modifier: Modifier = Modifier
@@ -96,6 +132,13 @@ fun LocationIntroScreen(
             )
         }
 
+        if (!state.errorMessage.isNullOrBlank()) {
+            NearbyBanner(
+                message = state.errorMessage,
+                tone = BannerTone.ERROR
+            )
+        }
+
         NearbyCard {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
@@ -114,9 +157,9 @@ fun LocationIntroScreen(
                     )
                 }
                 Text(
-                    text = "• Quyền vị trí chính xác chỉ được xin khi bạn xác minh khu vực hoạt động hoặc đăng tin.\n" +
-                        "• Người khác chỉ nhìn thấy tên khu vực chung, không bao giờ thấy địa chỉ nhà hay toạ độ chính xác của bạn.\n" +
-                        "• Bạn có thể rút lại đồng ý bất kỳ lúc nào trong phần Cài đặt.",
+                    text = "• Quyền vị trí chính xác chỉ được dùng khi bạn xác minh khu vực hoạt động, đăng tin hoặc check-in điểm hẹn.\n" +
+                        "• Người khác chỉ nhìn thấy tên khu vực chung và vùng mờ ~300 m, không bao giờ thấy địa chỉ nhà hay toạ độ chính xác của bạn.\n" +
+                        "• Bạn có thể rút lại đồng ý bất kỳ lúc nào trong phần Cài đặt (Điều khoản vị trí v${state.currentTermsVersion}).",
                     style = MaterialTheme.typography.bodyMedium,
                     color = NearbyColors.MutedSlate
                 )
@@ -127,12 +170,14 @@ fun LocationIntroScreen(
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             NearbyPrimaryButton(
-                text = "Vào trang chủ Nearby",
-                onClick = onContinue
+                text = if (state.granted) "Cấp quyền vị trí & vào trang chủ" else "Đồng ý & cấp quyền vị trí",
+                onClick = onContinue,
+                loading = state.isSubmitting || state.isLoading
             )
             NearbyOutlinedButton(
                 text = "Để sau",
-                onClick = onSkip
+                onClick = onSkip,
+                enabled = !state.isSubmitting
             )
         }
     }
@@ -143,9 +188,9 @@ fun LocationIntroScreen(
 private fun LocationIntroScreenPreview() {
     NearbyTheme {
         LocationIntroScreen(
+            state = LocationIntroUiState(isLoading = false, currentTermsVersion = "1.0"),
             onContinue = {},
             onSkip = {}
         )
     }
 }
-
