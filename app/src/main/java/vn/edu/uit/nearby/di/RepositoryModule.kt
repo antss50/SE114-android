@@ -1,0 +1,44 @@
+package vn.edu.uit.nearby.di
+
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import vn.edu.uit.nearby.core.storage.TokenStorage
+import vn.edu.uit.nearby.core.storage.TokenStore
+import vn.edu.uit.nearby.data.repository.AuthRepositoryImpl
+import vn.edu.uit.nearby.data.repository.LocationRepositoryImpl
+import vn.edu.uit.nearby.domain.repository.AuthRepository
+import vn.edu.uit.nearby.domain.repository.LocationRepository
+import vn.edu.uit.nearby.fcm.FcmTokenProvider
+import vn.edu.uit.nearby.fcm.FirebaseFcmTokenProvider
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class RepositoryModule {
+
+    @Binds
+    @Singleton
+    abstract fun bindLocationRepository(
+        impl: LocationRepositoryImpl
+    ): LocationRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAuthRepository(
+        impl: AuthRepositoryImpl
+    ): AuthRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindTokenStorage(
+        impl: TokenStore
+    ): TokenStorage
+
+    @Binds
+    @Singleton
+    abstract fun bindFcmTokenProvider(
+        impl: FirebaseFcmTokenProvider
+    ): FcmTokenProvider
+}
