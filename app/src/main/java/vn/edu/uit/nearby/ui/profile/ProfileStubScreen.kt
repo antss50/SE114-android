@@ -106,6 +106,7 @@ fun ProfileStubRoute(
     modifier: Modifier = Modifier,
     onOpenEditProfile: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onOpenManageAreas: () -> Unit = {},
     onOpenRendezvousMap: () -> Unit = {},
     viewModel: ProfileStubViewModel = hiltViewModel()
 ) {
@@ -128,6 +129,7 @@ fun ProfileStubRoute(
         onConfirmLogout = viewModel::confirmLogout,
         onOpenEditProfile = onOpenEditProfile,
         onOpenSettings = onOpenSettings,
+        onOpenManageAreas = onOpenManageAreas,
         onOpenRendezvousMap = onOpenRendezvousMap,
         modifier = modifier
     )
@@ -145,6 +147,7 @@ fun ProfileStubScreen(
     modifier: Modifier = Modifier,
     onOpenEditProfile: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onOpenManageAreas: () -> Unit = {},
     onOpenRendezvousMap: () -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -184,7 +187,7 @@ fun ProfileStubScreen(
                 title = {
                     ActiveAreaTopPill(
                         area = activeArea,
-                        onClick = { showComingSoon("Chọn khu vực hoạt động") }
+                        onClick = onOpenManageAreas
                     )
                 },
                 actions = {
@@ -250,8 +253,8 @@ fun ProfileStubScreen(
 
                 OperatingZonesSection(
                     areas = profile.areas,
-                    onAreaClick = { showComingSoon("Chi tiết khu vực") },
-                    onManageAreasClick = { showComingSoon("Quản lý khu vực hoạt động") }
+                    onAreaClick = { onOpenManageAreas() },
+                    onManageAreasClick = onOpenManageAreas
                 )
 
                 MyListingsSection(
