@@ -15,6 +15,8 @@ import vn.edu.uit.nearby.core.storage.TokenStorage
 import vn.edu.uit.nearby.domain.model.Coordinates
 import vn.edu.uit.nearby.domain.model.ListingCard
 import vn.edu.uit.nearby.domain.model.ListingCategory
+import vn.edu.uit.nearby.domain.model.ListingCondition
+import vn.edu.uit.nearby.domain.model.SearchSortOption
 import vn.edu.uit.nearby.domain.model.UserProfile
 import vn.edu.uit.nearby.domain.repository.ListingRepository
 import vn.edu.uit.nearby.domain.usecase.GetCurrentLocationUseCase
@@ -27,8 +29,38 @@ data class FeedQuery(
     val text: String = "",
     val categoryId: Int? = null,
     val nearest: Boolean = false,
-    val radiusKm: Int = 2
-)
+    val sort: SearchSortOption = SearchSortOption.NEWEST,
+    val radiusKm: Int = 2,
+    val minPrice: Long? = null,
+    val maxPrice: Long? = null,
+    val conditions: Set<ListingCondition> = emptySet(),
+    val freeOnly: Boolean = false,
+    val includeSold: Boolean = false
+) {
+    val activeFilterCount: Int
+        get() {
+            var count = 0
+            if (minPrice != null || maxPrice != null) count++
+            if (conditions.isNotEmpty()) count++
+            if (freeOnly) count++
+            if (includeSold) count++
+            if (sort != SearchSortOption.NEWEST || nearest) count++
+            if (radiusKm != 2) count++
+            return count
+        }
+
+    val requiresSearchEndpoint: Boolean
+        get() = text.isNotBlank() ||
+            categoryId != null ||
+            nearest ||
+            sort != SearchSortOption.NEWEST ||
+            minPrice != null ||
+            maxPrice != null ||
+            conditions.isNotEmpty() ||
+            freeOnly ||
+            includeSold ||
+            radiusKm > 4
+}
 
 data class HomeStubUiState(
     val profile: UserProfile? = null,
@@ -42,7 +74,10 @@ data class HomeStubUiState(
     val errorMessage: String? = null,
     val usingActiveArea: Boolean = false,
     val resolvedLatitude: Double? = null,
-    val resolvedLongitude: Double? = null
+    val resolvedLongitude: Double? = null,
+    val radiusMeters: Int? = null,
+    val radiusAdjusted: Boolean = false,
+    val suggestWiderRadius: Boolean = false
 )
 
 @HiltViewModel
@@ -134,7 +169,7 @@ class HomeStubViewModel @Inject constructor(
             val usingActiveArea = coords == null
             val keyword = filters.text.trim().ifEmpty { null }
 
-            val result = if (keyword == null && filters.categoryId == null && !filters.nearest) {
+            val result = if (!filters.requiresSearchEndpoint) {
                 listingRepository.getFeed(
                     latitude = coords?.latitude,
                     longitude = coords?.longitude,
@@ -142,13 +177,23 @@ class HomeStubViewModel @Inject constructor(
                     cursor = cursor
                 )
             } else {
+                val effectiveSort = if (filters.nearest) {
+                    SearchSortOption.NEAREST.apiValue
+                } else {
+                    filters.sort.apiValue
+                }
                 listingRepository.searchListings(
                     latitude = coords?.latitude,
                     longitude = coords?.longitude,
                     query = keyword,
                     categoryId = filters.categoryId,
-                    sort = if (filters.nearest) "NEAREST" else "NEWEST",
-                    radiusKm = filters.radiusKm,
+                    minPrice = filters.minPrice,
+                    maxPrice = filters.maxPrice,
+                    conditions = filters.conditions.map(ListingCondition::apiValue).ifEmpty { null },
+                    freeOnly = filters.freeOnly.takeIf { it },
+                    includeSold = filters.includeSold.takeIf { it },
+                    sort = effectiveSort,
+                    radiusKm = filters.radiusKm.coerceIn(1, 20),
                     cursor = cursor
                 )
             }
@@ -170,7 +215,10 @@ class HomeStubViewModel @Inject constructor(
                             errorMessage = null,
                             usingActiveArea = usingActiveArea,
                             resolvedLatitude = coords?.latitude,
-                            resolvedLongitude = coords?.longitude
+                            resolvedLongitude = coords?.longitude,
+                            radiusMeters = page.radiusMeters,
+                            radiusAdjusted = page.radiusAdjusted,
+                            suggestWiderRadius = page.suggestWiderRadius
                         )
                     }
                     if (_uiState.value.categories.isEmpty()) {

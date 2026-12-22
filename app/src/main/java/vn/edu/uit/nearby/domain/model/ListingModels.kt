@@ -8,7 +8,10 @@ data class ListingCategory(
 data class ListingPage(
     val items: List<ListingCard>,
     val nextCursor: String?,
-    val hasMore: Boolean
+    val hasMore: Boolean,
+    val radiusMeters: Int? = null,
+    val radiusAdjusted: Boolean = false,
+    val suggestWiderRadius: Boolean = false
 )
 
 data class ListingCard(
@@ -24,6 +27,20 @@ data class ListingCard(
     val sellerTier: String
 )
 
+data class ListingActionState(
+    val enabled: Boolean,
+    val reason: String? = null,
+    val gateFailures: List<String> = emptyList()
+)
+
+data class ListingActions(
+    val ownListing: Boolean = false,
+    val chat: ListingActionState? = null,
+    val offer: ListingActionState? = null,
+    val save: ListingActionState? = null,
+    val report: ListingActionState? = null
+)
+
 data class ListingDetail(
     val id: String,
     val title: String,
@@ -36,13 +53,18 @@ data class ListingDetail(
     val acceptOffers: Boolean,
     val meetingSpot: String?,
     val images: List<ListingPhoto>,
+    val pin: Coordinates? = null,
     val publicPoint: Coordinates? = null,
     val distanceMeters: Long?,
     val localityName: String?,
     val seller: SellerSummary,
     val views: Int,
     val favorites: Int,
-    val postedAt: String
+    val savedByViewer: Boolean = false,
+    val postedAt: String,
+    val actions: ListingActions? = null,
+    val hiddenReason: String? = null,
+    val version: Int = 0
 )
 
 data class ListingPhoto(
