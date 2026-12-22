@@ -21,7 +21,8 @@ sealed interface ListingDetailUiState {
     data class Loaded(
         val listing: ListingDetail,
         val seller: PublicSeller? = null,
-        val categoryName: String? = null
+        val categoryName: String? = null,
+        val isTogglingFavorite: Boolean = false
     ) : ListingDetailUiState
 }
 
@@ -85,6 +86,38 @@ class ListingDetailViewModel @Inject constructor(
     fun retry() {
         val id = lastListingId ?: return
         load(id, lastLatitude, lastLongitude, forceReload = true)
+    }
+
+    fun toggleFavorite() {
+        val current = _uiState.value as? ListingDetailUiState.Loaded ?: return
+        if (current.isTogglingFavorite) return
+        val wasSaved = current.listing.savedByViewer
+        val listingId = current.listing.id
+        _uiState.value = current.copy(isTogglingFavorite = true)
+
+        viewModelScope.launch {
+            val result = if (wasSaved) {
+                listingRepository.removeFavorite(listingId)
+            } else {
+                listingRepository.addFavorite(listingId)
+            }
+            val latest = _uiState.value as? ListingDetailUiState.Loaded ?: return@launch
+            when (result) {
+                is AppResult.Success -> {
+                    val delta = if (wasSaved) -1 else 1
+                    _uiState.value = latest.copy(
+                        listing = latest.listing.copy(
+                            savedByViewer = !wasSaved,
+                            favorites = (latest.listing.favorites + delta).coerceAtLeast(0)
+                        ),
+                        isTogglingFavorite = false
+                    )
+                }
+                is AppResult.Error -> {
+                    _uiState.value = latest.copy(isTogglingFavorite = false)
+                }
+            }
+        }
     }
 }
 

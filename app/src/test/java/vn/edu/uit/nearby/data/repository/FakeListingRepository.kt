@@ -1,12 +1,20 @@
 package vn.edu.uit.nearby.data.repository
 
 import vn.edu.uit.nearby.core.common.AppResult
+import vn.edu.uit.nearby.domain.model.CreateListingInput
+import vn.edu.uit.nearby.domain.model.FavoriteListingsPage
 import vn.edu.uit.nearby.domain.model.ListingCard
 import vn.edu.uit.nearby.domain.model.ListingCategory
 import vn.edu.uit.nearby.domain.model.ListingDetail
 import vn.edu.uit.nearby.domain.model.ListingPage
+import vn.edu.uit.nearby.domain.model.MapListingsResult
+import vn.edu.uit.nearby.domain.model.MyListingsPage
+import vn.edu.uit.nearby.domain.model.OwnerListingSummary
+import vn.edu.uit.nearby.domain.model.PostingEligibility
 import vn.edu.uit.nearby.domain.model.PublicSeller
 import vn.edu.uit.nearby.domain.model.SellerSummary
+import vn.edu.uit.nearby.domain.model.UpdateListingInput
+import vn.edu.uit.nearby.domain.model.UploadedListingImage
 import vn.edu.uit.nearby.domain.repository.ListingRepository
 
 class FakeListingRepository : ListingRepository {
@@ -62,7 +70,75 @@ class FakeListingRepository : ListingRepository {
     val searchCalls = mutableListOf<SearchCall>()
     var lastDetailRequest: Triple<String, Double?, Double?>? = null
 
+    var eligibilityResult: AppResult<PostingEligibility> = AppResult.Success(
+        PostingEligibility(true, emptyList(), 3, 3, 30, 30)
+    )
+    var uploadImageResult: AppResult<UploadedListingImage> = AppResult.Success(
+        UploadedListingImage("img-1", "READY", "https://cdn/thumb.webp", null)
+    )
+    var createListingResult: AppResult<OwnerListingSummary> = AppResult.Success(
+        OwnerListingSummary("new-1", "ACTIVE", "Tin mới", 150_000L, false, 0)
+    )
+    var updateListingResult: AppResult<OwnerListingSummary> = AppResult.Success(
+        OwnerListingSummary("l1", "ACTIVE", "Tin đã sửa", 150_000L, false, 1)
+    )
+    var myListingsResult: AppResult<MyListingsPage> = AppResult.Success(
+        MyListingsPage(mapOf("ACTIVE" to 1), emptyList(), null, false)
+    )
+    var favoritesResult: AppResult<FavoriteListingsPage> = AppResult.Success(
+        FavoriteListingsPage(emptyList(), null, false)
+    )
+    var mapListingsResult: AppResult<MapListingsResult> = AppResult.Success(
+        MapListingsResult(emptyList(), emptyList())
+    )
+    var favoriteToggleResult: AppResult<Unit> = AppResult.Success(Unit)
+
     override suspend fun getCategories(): AppResult<List<ListingCategory>> = categoriesResult
+
+    override suspend fun getPostingEligibility(): AppResult<PostingEligibility> = eligibilityResult
+
+    override suspend fun uploadListingImage(
+        contentType: String,
+        bytes: ByteArray
+    ): AppResult<UploadedListingImage> = uploadImageResult
+
+    override suspend fun createListing(
+        idempotencyKey: String,
+        input: CreateListingInput
+    ): AppResult<OwnerListingSummary> = createListingResult
+
+    override suspend fun updateListing(input: UpdateListingInput): AppResult<OwnerListingSummary> =
+        updateListingResult
+
+    override suspend fun hideListing(listingId: String, version: Int): AppResult<OwnerListingSummary> =
+        updateListingResult
+
+    override suspend fun unhideListing(listingId: String, version: Int): AppResult<OwnerListingSummary> =
+        updateListingResult
+
+    override suspend fun markSoldOutside(
+        listingId: String,
+        idempotencyKey: String,
+        version: Int
+    ): AppResult<OwnerListingSummary> = updateListingResult
+
+    override suspend fun bumpListing(listingId: String): AppResult<OwnerListingSummary> =
+        updateListingResult
+
+    override suspend fun deleteListing(listingId: String): AppResult<Unit> = AppResult.Success(Unit)
+
+    override suspend fun getMyListings(
+        statuses: List<String>?,
+        cursor: String?,
+        limit: Int
+    ): AppResult<MyListingsPage> = myListingsResult
+
+    override suspend fun addFavorite(listingId: String): AppResult<Unit> = favoriteToggleResult
+
+    override suspend fun removeFavorite(listingId: String): AppResult<Unit> = favoriteToggleResult
+
+    override suspend fun getFavorites(cursor: String?, limit: Int): AppResult<FavoriteListingsPage> =
+        favoritesResult
 
     override suspend fun getFeed(
         latitude: Double?,
@@ -83,6 +159,11 @@ class FakeListingRepository : ListingRepository {
         longitude: Double?,
         query: String?,
         categoryId: Int?,
+        minPrice: Long?,
+        maxPrice: Long?,
+        conditions: List<String>?,
+        freeOnly: Boolean?,
+        includeSold: Boolean?,
         sort: String,
         radiusKm: Int,
         cursor: String?
@@ -90,6 +171,18 @@ class FakeListingRepository : ListingRepository {
         searchCalls += SearchCall(latitude, longitude, query, categoryId, sort, radiusKm, cursor)
         return searchResult
     }
+
+    override suspend fun getMapListings(
+        south: Double,
+        west: Double,
+        north: Double,
+        east: Double,
+        zoom: Int,
+        categoryId: Int?,
+        minPrice: Long?,
+        maxPrice: Long?,
+        freeOnly: Boolean?
+    ): AppResult<MapListingsResult> = mapListingsResult
 
     override suspend fun getListingDetail(
         id: String,

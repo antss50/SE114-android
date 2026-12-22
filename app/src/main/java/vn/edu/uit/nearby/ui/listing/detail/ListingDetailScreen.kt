@@ -27,11 +27,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Storefront
@@ -100,6 +103,7 @@ fun ListingDetailRoute(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenSellerProfile: (String) -> Unit = {},
+    onEditListing: (String) -> Unit = {},
     viewModel: ListingDetailViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -112,7 +116,9 @@ fun ListingDetailRoute(
         state = uiState,
         onBack = onBack,
         onRetry = viewModel::retry,
+        onToggleFavorite = viewModel::toggleFavorite,
         onOpenSellerProfile = onOpenSellerProfile,
+        onEditListing = onEditListing,
         modifier = modifier
     )
 }
@@ -124,7 +130,9 @@ fun ListingDetailScreen(
     onBack: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
-    onOpenSellerProfile: (String) -> Unit = {}
+    onToggleFavorite: () -> Unit = {},
+    onOpenSellerProfile: (String) -> Unit = {},
+    onEditListing: (String) -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -161,6 +169,35 @@ fun ListingDetailScreen(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
+                },
+                actions = {
+                    if (state is ListingDetailUiState.Loaded) {
+                        val listing = state.listing
+                        if (listing.actions?.ownListing == true) {
+                            IconButton(onClick = { onEditListing(listing.id) }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Edit,
+                                    contentDescription = "Sửa tin đăng",
+                                    tint = NearbyColors.DeepPine
+                                )
+                            }
+                        } else {
+                            IconButton(
+                                onClick = onToggleFavorite,
+                                enabled = !state.isTogglingFavorite
+                            ) {
+                                Icon(
+                                    imageVector = if (listing.savedByViewer) {
+                                        Icons.Filled.Favorite
+                                    } else {
+                                        Icons.Outlined.FavoriteBorder
+                                    },
+                                    contentDescription = if (listing.savedByViewer) "Bỏ lưu tin" else "Lưu tin",
+                                    tint = if (listing.savedByViewer) NearbyColors.BrickRed else NearbyColors.CharcoalSlate
+                                )
+                            }
+                        }
+                    }
                 }
             )
         },

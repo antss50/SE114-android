@@ -27,6 +27,10 @@ import vn.edu.uit.nearby.ui.auth.splash.SplashRoute
 import vn.edu.uit.nearby.ui.home.HomeStubRoute
 import vn.edu.uit.nearby.ui.listing.RendezvousMapRoute
 import vn.edu.uit.nearby.ui.listing.detail.ListingDetailRoute
+import vn.edu.uit.nearby.ui.listing.editor.ListingEditorRoute
+import vn.edu.uit.nearby.ui.listing.favorites.FavoritesRoute
+import vn.edu.uit.nearby.ui.listing.manage.MyListingsRoute
+import vn.edu.uit.nearby.ui.listing.map.MapDiscoveryRoute
 import vn.edu.uit.nearby.ui.profile.ProfileStubRoute
 import vn.edu.uit.nearby.ui.profile.edit.EditProfileRoute
 import vn.edu.uit.nearby.ui.profile.publicprofile.PublicProfileRoute
@@ -109,6 +113,20 @@ data class VerifyAreaDestination(
     val targetAreaId: String? = null,
     val targetAreaLabel: String? = null
 )
+
+@Serializable
+data class ListingEditorDestination(
+    val listingId: String? = null
+)
+
+@Serializable
+data object MyListingsDestination
+
+@Serializable
+data object FavoritesDestination
+
+@Serializable
+data object MapDiscoveryDestination
 
 @Serializable
 data class SanctionNoticeDestination(
@@ -383,6 +401,12 @@ fun NearbyNavHost(
                 onOpenManageAreas = {
                     navController.navigate(ManageAreasDestination)
                 },
+                onOpenCreateListing = {
+                    navController.navigate(ListingEditorDestination(listingId = null))
+                },
+                onOpenMapDiscovery = {
+                    navController.navigate(MapDiscoveryDestination)
+                },
                 onOpenRendezvousMap = {
                     navController.navigate(RendezvousMapRouteDestination)
                 },
@@ -420,9 +444,53 @@ fun NearbyNavHost(
                 onOpenManageAreas = {
                     navController.navigate(ManageAreasDestination)
                 },
+                onOpenMyListings = {
+                    navController.navigate(MyListingsDestination)
+                },
+                onOpenFavorites = {
+                    navController.navigate(FavoritesDestination)
+                },
                 onOpenRendezvousMap = {
                     navController.navigate(RendezvousMapRouteDestination)
                 }
+            )
+        }
+
+        composable<ListingEditorDestination> { backStackEntry ->
+            val args = backStackEntry.toRoute<ListingEditorDestination>()
+            ListingEditorRoute(
+                listingId = args.listingId,
+                onBack = { navController.popBackStack() },
+                onListingSaved = { savedId ->
+                    navController.navigate(ListingDetailDestination(listingId = savedId)) {
+                        popUpTo<ListingEditorDestination> { inclusive = true }
+                    }
+                },
+                onOpenManageAreas = { navController.navigate(ManageAreasDestination) },
+                onOpenSettings = { navController.navigate(SettingsDestination()) }
+            )
+        }
+
+        composable<MyListingsDestination> {
+            MyListingsRoute(
+                onBack = { navController.popBackStack() },
+                onCreateListing = { navController.navigate(ListingEditorDestination(listingId = null)) },
+                onEditListing = { id -> navController.navigate(ListingEditorDestination(listingId = id)) },
+                onOpenListing = { id -> navController.navigate(ListingDetailDestination(listingId = id)) }
+            )
+        }
+
+        composable<FavoritesDestination> {
+            FavoritesRoute(
+                onBack = { navController.popBackStack() },
+                onOpenListing = { id -> navController.navigate(ListingDetailDestination(listingId = id)) }
+            )
+        }
+
+        composable<MapDiscoveryDestination> {
+            MapDiscoveryRoute(
+                onBack = { navController.popBackStack() },
+                onOpenListing = { id -> navController.navigate(ListingDetailDestination(listingId = id)) }
             )
         }
 
@@ -535,6 +603,9 @@ fun NearbyNavHost(
                 onBack = { navController.popBackStack() },
                 onOpenSellerProfile = { sellerId ->
                     navController.navigate(PublicProfileDestination(userId = sellerId))
+                },
+                onEditListing = { id ->
+                    navController.navigate(ListingEditorDestination(listingId = id))
                 }
             )
         }

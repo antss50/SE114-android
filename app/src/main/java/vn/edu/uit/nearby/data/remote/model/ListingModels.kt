@@ -12,7 +12,10 @@ data class CategoryDto(
 data class ListingPageDto(
     val items: List<ListingCardDto> = emptyList(),
     val nextCursor: String? = null,
-    val hasMore: Boolean = false
+    val hasMore: Boolean = false,
+    val radiusMeters: Int? = null,
+    val radiusAdjusted: Boolean = false,
+    val suggestWiderRadius: Boolean = false
 )
 
 @Serializable
@@ -36,6 +39,22 @@ data class PublicPointDto(
 )
 
 @Serializable
+data class ListingActionStateDto(
+    val enabled: Boolean = false,
+    val reason: String? = null,
+    val gateFailures: List<String> = emptyList()
+)
+
+@Serializable
+data class ListingActionsDto(
+    val ownListing: Boolean = false,
+    val chat: ListingActionStateDto? = null,
+    val offer: ListingActionStateDto? = null,
+    val save: ListingActionStateDto? = null,
+    val report: ListingActionStateDto? = null
+)
+
+@Serializable
 data class ListingDetailDto(
     val id: String,
     val title: String,
@@ -48,13 +67,18 @@ data class ListingDetailDto(
     val acceptOffers: Boolean = false,
     val meetingSpot: String? = null,
     val images: List<ListingPhotoDto> = emptyList(),
+    val pin: PublicPointDto? = null,
     val publicPoint: PublicPointDto? = null,
     val distanceMeters: Long? = null,
     val localityName: String? = null,
     val seller: SellerSummaryDto,
     val views: Int = 0,
     val favorites: Int = 0,
-    val postedAt: String
+    val savedByViewer: Boolean = false,
+    val postedAt: String,
+    val actions: ListingActionsDto? = null,
+    val hiddenReason: String? = null,
+    val version: Int = 0
 )
 
 @Serializable

@@ -107,6 +107,8 @@ fun ProfileStubRoute(
     onOpenEditProfile: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenManageAreas: () -> Unit = {},
+    onOpenMyListings: () -> Unit = {},
+    onOpenFavorites: () -> Unit = {},
     onOpenRendezvousMap: () -> Unit = {},
     viewModel: ProfileStubViewModel = hiltViewModel()
 ) {
@@ -130,6 +132,8 @@ fun ProfileStubRoute(
         onOpenEditProfile = onOpenEditProfile,
         onOpenSettings = onOpenSettings,
         onOpenManageAreas = onOpenManageAreas,
+        onOpenMyListings = onOpenMyListings,
+        onOpenFavorites = onOpenFavorites,
         onOpenRendezvousMap = onOpenRendezvousMap,
         modifier = modifier
     )
@@ -148,6 +152,8 @@ fun ProfileStubScreen(
     onOpenEditProfile: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenManageAreas: () -> Unit = {},
+    onOpenMyListings: () -> Unit = {},
+    onOpenFavorites: () -> Unit = {},
     onOpenRendezvousMap: () -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -258,14 +264,14 @@ fun ProfileStubScreen(
                 )
 
                 MyListingsSection(
-                    onViewAllClick = { showComingSoon("Quản lý tin đăng") }
+                    onViewAllClick = onOpenMyListings
                 )
 
                 AccountSection(
                     isLoggingOut = state.isLoggingOut,
                     onSettingsClick = onOpenSettings,
                     onTransactionHistoryClick = { showComingSoon("Lịch sử giao dịch & đánh giá") },
-                    onSavedItemsClick = { showComingSoon("Tin đã lưu") },
+                    onSavedItemsClick = onOpenFavorites,
                     onSafeSpotsClick = onOpenRendezvousMap,
                     onLogoutClick = onLogoutClick
                 )
