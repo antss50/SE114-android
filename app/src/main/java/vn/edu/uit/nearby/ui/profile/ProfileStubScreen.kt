@@ -72,8 +72,11 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -98,6 +101,7 @@ import vn.edu.uit.nearby.core.designsystem.NearbyTheme
 import vn.edu.uit.nearby.domain.model.PhoneFormatter
 import vn.edu.uit.nearby.domain.model.UserArea
 import vn.edu.uit.nearby.domain.model.UserProfile
+import vn.edu.uit.nearby.ui.listing.manage.MyListingsTab
 
 private const val MAX_OPERATING_AREAS = 2
 
@@ -125,10 +129,11 @@ fun ProfileStubRoute(
         }
     }
 
-    // Reload when coming back, e.g. after a trade, so the reputation card is current.
+    // Reload when coming back, e.g. after a trade, so the reputation card and listing counts are
+    // current. Saveable, because opening another screen drops this composition but keeps the ViewModel.
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var first by rememberSaveable { mutableStateOf(true) }
     LaunchedEffect(lifecycleOwner) {
-        var first = true
         lifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
             if (!first) viewModel.refreshProfile()
             first = false
@@ -279,6 +284,8 @@ fun ProfileStubScreen(
                 )
 
                 MyListingsSection(
+                    summary = state.myListings,
+                    loadFailed = state.myListingsFailed,
                     onViewAllClick = onOpenMyListings
                 )
 
@@ -1213,10 +1220,28 @@ private fun OperatingZoneCard(
     }
 }
 
+/** Headline and supporting line of the "Tin đăng của tôi" card. */
+internal fun myListingsText(summary: MyListingsSummary?, loadFailed: Boolean): Pair<String, String> = when {
+    summary == null && loadFailed -> "Chưa tải được tin đăng" to "Bấm tải lại ở góc trên để thử lại."
+    summary == null -> "Đang tải tin đăng…" to "Tin bạn đang bán, đã bán và đã ẩn."
+    summary.total == 0 ->
+        "Chưa có tin đăng nào" to "Đăng bán hoặc chia sẻ đồ cũ với hàng xóm quanh khu vực của bạn."
+    else -> {
+        val count = { tab: MyListingsTab -> summary.countsByTab[tab] ?: 0 }
+        val others = MyListingsTab.entries
+            .filter { it != MyListingsTab.SELLING && count(it) > 0 }
+            .joinToString(" • ") { "${count(it)} ${it.labelVi.lowercase()}" }
+        "${count(MyListingsTab.SELLING)} tin đang bán" to others.ifEmpty { "Bấm \"Xem tất cả\" để quản lý tin." }
+    }
+}
+
 @Composable
 private fun MyListingsSection(
+    summary: MyListingsSummary?,
+    loadFailed: Boolean,
     onViewAllClick: () -> Unit
 ) {
+    val (headline, supporting) = myListingsText(summary, loadFailed)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             modifier = Modifier
@@ -1240,16 +1265,18 @@ private fun MyListingsSection(
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = NearbyColors.CharcoalSlate
                 )
-                Surface(
-                    shape = CircleShape,
-                    color = NearbyColors.SurfaceContainer
-                ) {
-                    Text(
-                        text = "0",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = NearbyColors.MutedSlate,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                    )
+                if (summary != null) {
+                    Surface(
+                        shape = CircleShape,
+                        color = NearbyColors.SurfaceContainer
+                    ) {
+                        Text(
+                            text = summary.total.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = NearbyColors.MutedSlate,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
                 }
             }
 
@@ -1307,12 +1334,12 @@ private fun MyListingsSection(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = "Chưa có tin đăng nào",
+                        text = headline,
                         style = MaterialTheme.typography.labelLarge,
                         color = NearbyColors.CharcoalSlate
                     )
                     Text(
-                        text = "Đăng bán hoặc chia sẻ đồ cũ với hàng xóm quanh khu vực của bạn.",
+                        text = supporting,
                         style = MaterialTheme.typography.bodySmall,
                         color = NearbyColors.MutedSlate
                     )
