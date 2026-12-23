@@ -94,6 +94,10 @@ import vn.edu.uit.nearby.ui.listing.components.formatListingCondition
 import vn.edu.uit.nearby.ui.listing.components.formatListingPostedAt
 import vn.edu.uit.nearby.ui.listing.components.formatListingPrice
 import vn.edu.uit.nearby.ui.listing.components.formatSellerTier
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import vn.edu.uit.nearby.ui.transaction.MakeOfferDialog
 
 @Composable
 fun ListingDetailRoute(
@@ -104,6 +108,8 @@ fun ListingDetailRoute(
     modifier: Modifier = Modifier,
     onOpenSellerProfile: (String) -> Unit = {},
     onEditListing: (String) -> Unit = {},
+    onOpenTransaction: (String) -> Unit = {},
+    onOpenTransactions: () -> Unit = {},
     viewModel: ListingDetailViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -119,6 +125,8 @@ fun ListingDetailRoute(
         onToggleFavorite = viewModel::toggleFavorite,
         onOpenSellerProfile = onOpenSellerProfile,
         onEditListing = onEditListing,
+        onOpenTransaction = onOpenTransaction,
+        onOpenTransactions = onOpenTransactions,
         modifier = modifier
     )
 }
@@ -132,9 +140,22 @@ fun ListingDetailScreen(
     modifier: Modifier = Modifier,
     onToggleFavorite: () -> Unit = {},
     onOpenSellerProfile: (String) -> Unit = {},
-    onEditListing: (String) -> Unit = {}
+    onEditListing: (String) -> Unit = {},
+    onOpenTransaction: (String) -> Unit = {},
+    onOpenTransactions: () -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
+    var showOfferDialog by rememberSaveable { mutableStateOf(false) }
+    if (showOfferDialog && state is ListingDetailUiState.Loaded) {
+        MakeOfferDialog(
+            listing = state.listing,
+            onDismiss = { showOfferDialog = false },
+            onOfferOpen = { transactionId ->
+                showOfferDialog = false
+                onOpenTransaction(transactionId)
+            }
+        )
+    }
     val coroutineScope = rememberCoroutineScope()
 
     fun showComingSoon(message: String) {
@@ -206,7 +227,9 @@ fun ListingDetailScreen(
                 ListingDetailFooter(
                     listing = state.listing,
                     seller = state.seller,
-                    onMakeOffer = { showComingSoon("Tính năng trả giá đang được phát triển.") },
+                    onMakeOffer = {
+                        if (state.listing.actions?.ownListing == true) onOpenTransactions() else showOfferDialog = true
+                    },
                     onMessageSeller = { showComingSoon("Tính năng nhắn tin đang được phát triển.") }
                 )
             }
@@ -1011,18 +1034,22 @@ private fun ListingDetailFooter(
                     )
                 }
 
-                if (listing.acceptOffers && !listing.free) {
+                if (listing.status == "ACTIVE" || listing.actions?.ownListing == true) {
                     Surface(
                         onClick = onMakeOffer,
                         shape = CircleShape,
-                        color = NearbyColors.SurfaceContainer,
+                        color = NearbyColors.LeafGreenPressed,
                         border = BorderStroke(1.dp, NearbyColors.SubtleBorder)
                     ) {
                         Text(
-                            text = "Trả giá",
+                            text = when {
+                                listing.actions?.ownListing == true -> "Đề nghị"
+                                listing.acceptOffers && !listing.free -> "Trả giá"
+                                else -> "Mua"
+                            },
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
-                            color = NearbyColors.CharcoalSlate,
+                            color = NearbyColors.PureWhite,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp)
                         )
                     }
