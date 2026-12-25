@@ -32,6 +32,8 @@ import vn.edu.uit.nearby.ui.listing.favorites.FavoritesRoute
 import vn.edu.uit.nearby.ui.listing.manage.MyListingsRoute
 import vn.edu.uit.nearby.ui.listing.map.MapDiscoveryRoute
 import vn.edu.uit.nearby.ui.profile.ProfileStubRoute
+import vn.edu.uit.nearby.ui.transaction.TransactionDetailRoute
+import vn.edu.uit.nearby.ui.transaction.TransactionListRoute
 import vn.edu.uit.nearby.ui.profile.edit.EditProfileRoute
 import vn.edu.uit.nearby.ui.profile.publicprofile.PublicProfileRoute
 import vn.edu.uit.nearby.ui.profile.settings.BlockedUsersRoute
@@ -144,6 +146,12 @@ data class ListingDetailDestination(
     val latitude: Double? = null,
     val longitude: Double? = null
 )
+
+@Serializable
+data object TransactionListDestination
+
+@Serializable
+data class TransactionDetailDestination(val transactionId: String)
 
 @Composable
 fun NearbyNavHost(
@@ -452,6 +460,9 @@ fun NearbyNavHost(
                 },
                 onOpenRendezvousMap = {
                     navController.navigate(RendezvousMapRouteDestination)
+                },
+                onOpenTransactions = {
+                    navController.navigate(TransactionListDestination)
                 }
             )
         }
@@ -606,6 +617,32 @@ fun NearbyNavHost(
                 },
                 onEditListing = { id ->
                     navController.navigate(ListingEditorDestination(listingId = id))
+                },
+                onOpenTransaction = { transactionId ->
+                    navController.navigate(TransactionDetailDestination(transactionId))
+                },
+                onOpenTransactions = {
+                    navController.navigate(TransactionListDestination)
+                }
+            )
+        }
+
+        composable<TransactionListDestination> {
+            TransactionListRoute(
+                onBack = { navController.popBackStack() },
+                onOpenTransaction = { transactionId ->
+                    navController.navigate(TransactionDetailDestination(transactionId))
+                }
+            )
+        }
+
+        composable<TransactionDetailDestination> { backStackEntry ->
+            val args = backStackEntry.toRoute<TransactionDetailDestination>()
+            TransactionDetailRoute(
+                transactionId = args.transactionId,
+                onBack = { navController.popBackStack() },
+                onOpenListing = { listingId ->
+                    navController.navigate(ListingDetailDestination(listingId = listingId))
                 }
             )
         }

@@ -11,11 +11,13 @@ import vn.edu.uit.nearby.core.location.GpsVerificationProvider
 import vn.edu.uit.nearby.core.storage.TokenStorage
 import vn.edu.uit.nearby.core.storage.TokenStore
 import vn.edu.uit.nearby.data.repository.AreaRepositoryImpl
+import vn.edu.uit.nearby.data.repository.TransactionRepositoryImpl
 import vn.edu.uit.nearby.data.repository.AuthRepositoryImpl
 import vn.edu.uit.nearby.data.repository.ListingRepositoryImpl
 import vn.edu.uit.nearby.data.repository.LocationRepositoryImpl
 import vn.edu.uit.nearby.data.repository.UserAccountRepositoryImpl
 import vn.edu.uit.nearby.domain.repository.AreaRepository
+import vn.edu.uit.nearby.domain.repository.TransactionRepository
 import vn.edu.uit.nearby.domain.repository.AuthRepository
 import vn.edu.uit.nearby.domain.repository.ListingRepository
 import vn.edu.uit.nearby.domain.repository.LocationRepository
@@ -75,6 +77,12 @@ abstract class RepositoryModule {
     abstract fun bindAreaRepository(
         impl: AreaRepositoryImpl
     ): AreaRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindTransactionRepository(
+        impl: TransactionRepositoryImpl
+    ): TransactionRepository
 
     @Binds
     @Singleton

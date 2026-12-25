@@ -86,8 +86,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
+import vn.edu.uit.nearby.ui.listing.components.formatSellerTier
 import vn.edu.uit.nearby.core.common.TimeFormatter
 import vn.edu.uit.nearby.core.designsystem.BannerTone
 import vn.edu.uit.nearby.core.designsystem.NearbyBanner
@@ -110,6 +112,7 @@ fun ProfileStubRoute(
     onOpenMyListings: () -> Unit = {},
     onOpenFavorites: () -> Unit = {},
     onOpenRendezvousMap: () -> Unit = {},
+    onOpenTransactions: () -> Unit = {},
     viewModel: ProfileStubViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -119,6 +122,16 @@ fun ProfileStubRoute(
             when (event) {
                 ProfileStubNavEvent.ToLogin -> onLoggedOutToLogin()
             }
+        }
+    }
+
+    // Reload when coming back, e.g. after a trade, so the reputation card is current.
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        var first = true
+        lifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            if (!first) viewModel.refreshProfile()
+            first = false
         }
     }
 
@@ -135,6 +148,7 @@ fun ProfileStubRoute(
         onOpenMyListings = onOpenMyListings,
         onOpenFavorites = onOpenFavorites,
         onOpenRendezvousMap = onOpenRendezvousMap,
+        onOpenTransactions = onOpenTransactions,
         modifier = modifier
     )
 }
@@ -154,7 +168,8 @@ fun ProfileStubScreen(
     onOpenManageAreas: () -> Unit = {},
     onOpenMyListings: () -> Unit = {},
     onOpenFavorites: () -> Unit = {},
-    onOpenRendezvousMap: () -> Unit = {}
+    onOpenRendezvousMap: () -> Unit = {},
+    onOpenTransactions: () -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -270,7 +285,7 @@ fun ProfileStubScreen(
                 AccountSection(
                     isLoggingOut = state.isLoggingOut,
                     onSettingsClick = onOpenSettings,
-                    onTransactionHistoryClick = { showComingSoon("Lịch sử giao dịch & đánh giá") },
+                    onTransactionHistoryClick = onOpenTransactions,
                     onSavedItemsClick = onOpenFavorites,
                     onSafeSpotsClick = onOpenRendezvousMap,
                     onLogoutClick = onLogoutClick
@@ -665,6 +680,8 @@ private fun TrustScoreCard(
     profile: UserProfile,
     onInfoClick: () -> Unit
 ) {
+    val reputation = profile.reputation
+    val ranked = reputation != null && reputation.tier != "NEW"
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
@@ -705,7 +722,7 @@ private fun TrustScoreCard(
 
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            text = "—",
+                            text = reputation?.let { "%.0f".format(it.score) } ?: "—",
                             style = MaterialTheme.typography.headlineLarge,
                             color = NearbyColors.OlivePrimaryText
                         )
@@ -737,12 +754,12 @@ private fun TrustScoreCard(
                         )
                         Column {
                             Text(
-                                text = "Thành viên mới",
+                                text = formatSellerTier(reputation?.tier ?: "NEW"),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = NearbyColors.AmberTitleDark
                             )
                             Text(
-                                text = "Chưa xếp hạng",
+                                text = if (ranked) "Đã xếp hạng" else "Cần 3 đánh giá để xếp hạng",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = FontWeight.Normal
                                 ),
@@ -761,23 +778,33 @@ private fun TrustScoreCard(
                         .height(8.dp)
                         .clip(CircleShape)
                         .background(NearbyColors.SurfaceContainer)
-                )
+                ) {
+                    if (ranked) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth((reputation!!.score / 100.0).toFloat().coerceIn(0f, 1f))
+                                .height(8.dp)
+                                .clip(CircleShape)
+                                .background(NearbyColors.LeafGreen)
+                        )
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Bạc",
+                        text = "Cần lưu ý",
                         style = MaterialTheme.typography.labelSmall,
                         color = NearbyColors.MutedSlate
                     )
                     Text(
-                        text = "Vàng",
+                        text = "Uy tín",
                         style = MaterialTheme.typography.labelSmall,
                         color = NearbyColors.OlivePrimaryText
                     )
                     Text(
-                        text = "Kim cương",
+                        text = "Rất uy tín",
                         style = MaterialTheme.typography.labelSmall,
                         color = NearbyColors.MutedSlate
                     )
@@ -794,16 +821,16 @@ private fun TrustScoreCard(
                         icon = Icons.Outlined.SwapHoriz,
                         iconTint = NearbyColors.OlivePrimaryText,
                         label = "Giao dịch",
-                        value = "—",
-                        caption = "Chưa có giao dịch",
+                        value = reputation?.takeIf { it.completedCount > 0 }?.completedCount?.toString() ?: "—",
+                        caption = if ((reputation?.completedCount ?: 0) > 0) "Đã hoàn tất" else "Chưa có giao dịch",
                         modifier = Modifier.weight(1f)
                     )
                     TrustMetricTile(
                         icon = Icons.Outlined.StarOutline,
                         iconTint = NearbyColors.WarmAmber,
                         label = "Đánh giá",
-                        value = "—",
-                        caption = "Chưa có đánh giá",
+                        value = reputation?.takeIf { it.reviewCount > 0 }?.reviewCount?.toString() ?: "—",
+                        caption = if ((reputation?.reviewCount ?: 0) > 0) "Đánh giá đã công bố" else "Chưa có đánh giá",
                         modifier = Modifier.weight(1f)
                     )
                 }

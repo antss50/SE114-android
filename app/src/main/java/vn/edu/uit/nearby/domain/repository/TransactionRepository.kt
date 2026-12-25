@@ -1,0 +1,40 @@
+package vn.edu.uit.nearby.domain.repository
+
+import vn.edu.uit.nearby.core.common.AppResult
+import vn.edu.uit.nearby.domain.model.CheckInFix
+import vn.edu.uit.nearby.domain.model.CheckInState
+import vn.edu.uit.nearby.domain.model.MeetingPoint
+import vn.edu.uit.nearby.domain.model.ReviewContext
+import vn.edu.uit.nearby.domain.model.ReviewInput
+import vn.edu.uit.nearby.domain.model.ReviewTag
+import vn.edu.uit.nearby.domain.model.TradeRole
+import vn.edu.uit.nearby.domain.model.TransactionDetail
+import vn.edu.uit.nearby.domain.model.TransactionPage
+
+interface TransactionRepository {
+    suspend fun makeOffer(listingId: String, price: Long, note: String?): AppResult<TransactionDetail>
+    suspend fun listTransactions(role: TradeRole, cursor: String? = null): AppResult<TransactionPage>
+    suspend fun getTransaction(id: String): AppResult<TransactionDetail>
+    suspend fun accept(id: String, version: Long): AppResult<TransactionDetail>
+    suspend fun reject(id: String, version: Long): AppResult<TransactionDetail>
+    suspend fun withdraw(id: String, version: Long): AppResult<TransactionDetail>
+    suspend fun confirmHandover(id: String, version: Long): AppResult<TransactionDetail>
+    suspend fun confirmReceipt(id: String, version: Long): AppResult<TransactionDetail>
+    suspend fun cancel(id: String, version: Long, reasonCode: String): AppResult<TransactionDetail>
+    suspend fun proposeAppointment(
+        id: String,
+        meetAtIso: String,
+        placeName: String,
+        point: MeetingPoint?,
+        note: String?
+    ): AppResult<Unit>
+    suspend fun confirmAppointment(appointmentId: String): AppResult<Unit>
+    suspend fun declineAppointment(appointmentId: String): AppResult<Unit>
+
+    /** Asks a nonce, then sends the fix with it. Returns the time the server recorded. */
+    suspend fun checkIn(appointmentId: String, fix: CheckInFix): AppResult<String>
+    suspend fun checkInStatus(appointmentId: String): AppResult<CheckInState>
+    suspend fun reviewTags(): AppResult<List<ReviewTag>>
+    suspend fun reviewContext(transactionId: String): AppResult<ReviewContext>
+    suspend fun submitReview(transactionId: String, input: ReviewInput): AppResult<Unit>
+}
