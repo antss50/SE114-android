@@ -21,6 +21,9 @@ data class RejectOfferRequest(val version: Long, val reason: String? = null)
 data class CancelTransactionRequest(val version: Long, val reasonCode: String, val note: String? = null)
 
 @Serializable
+data class ReserveRequest(val listingId: String, val buyerId: String)
+
+@Serializable
 data class MarkSoldRequest(val listingId: String, val buyerId: String? = null)
 
 @Serializable

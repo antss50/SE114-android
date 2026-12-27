@@ -14,6 +14,7 @@ import vn.edu.uit.nearby.data.remote.model.CreateOfferRequest
 import vn.edu.uit.nearby.data.remote.model.EditReviewRequest
 import vn.edu.uit.nearby.data.remote.model.GeoPointDto
 import vn.edu.uit.nearby.data.remote.model.MarkSoldRequest
+import vn.edu.uit.nearby.data.remote.model.ReserveRequest
 import vn.edu.uit.nearby.data.remote.model.MeetingRequest
 import vn.edu.uit.nearby.data.remote.model.MyReviewDto
 import vn.edu.uit.nearby.data.remote.model.PartnerReviewDto
@@ -83,6 +84,10 @@ class TransactionRepositoryImpl @Inject constructor(
 
     override suspend fun cancel(id: String, version: Long, reasonCode: String) = safeCall {
         api.cancel(id, keys.generate(), CancelTransactionRequest(version, reasonCode)).toDomain()
+    }
+
+    override suspend fun reserve(listingId: String, buyerId: String) = safeCall {
+        api.reserve(keys.generate(), ReserveRequest(listingId, buyerId)).toDomain()
     }
 
     override suspend fun markSold(listingId: String, buyerId: String) = safeCall {

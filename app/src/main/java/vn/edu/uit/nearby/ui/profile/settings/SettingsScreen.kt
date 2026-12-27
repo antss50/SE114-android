@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -55,6 +56,7 @@ import vn.edu.uit.nearby.core.designsystem.PasswordStrengthIndicator
 fun SettingsRoute(
     onBack: () -> Unit,
     onOpenBlockedUsers: () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
     onAccountDeletedToLogin: (String) -> Unit,
     modifier: Modifier = Modifier,
     verifyEmailToken: String? = null,
@@ -80,6 +82,7 @@ fun SettingsRoute(
         state = uiState,
         onBack = onBack,
         onOpenBlockedUsers = onOpenBlockedUsers,
+        onOpenNotificationSettings = onOpenNotificationSettings,
         onCurrentPasswordChange = viewModel::onCurrentPasswordChange,
         onNewPasswordChange = viewModel::onNewPasswordChange,
         onSubmitChangePassword = viewModel::submitChangePassword,
@@ -102,6 +105,7 @@ fun SettingsScreen(
     state: SettingsUiState,
     onBack: () -> Unit,
     onOpenBlockedUsers: () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
     onCurrentPasswordChange: (String) -> Unit,
     onNewPasswordChange: (String) -> Unit,
     onSubmitChangePassword: () -> Unit,
@@ -299,6 +303,42 @@ fun SettingsScreen(
                         checked = true,
                         enabled = false,
                         onCheckedChange = {}
+                    )
+                }
+            }
+
+            // Notification settings (A30)
+            NearbyCard {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .clickable(onClick = onOpenNotificationSettings),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Notifications,
+                        contentDescription = null,
+                        tint = NearbyColors.CharcoalSlate,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Cài đặt thông báo",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = NearbyColors.CharcoalSlate
+                        )
+                        Text(
+                            text = "Chọn loại thông báo đẩy và giờ yên tĩnh.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = NearbyColors.MutedSlate
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = NearbyColors.MutedSlate
                     )
                 }
             }

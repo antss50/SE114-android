@@ -16,6 +16,7 @@ import vn.edu.uit.nearby.data.remote.model.CheckInRequest
 import vn.edu.uit.nearby.data.remote.model.CreateOfferRequest
 import vn.edu.uit.nearby.data.remote.model.EditReviewRequest
 import vn.edu.uit.nearby.data.remote.model.MarkSoldRequest
+import vn.edu.uit.nearby.data.remote.model.ReserveRequest
 import vn.edu.uit.nearby.data.remote.model.MeetingRequest
 import vn.edu.uit.nearby.data.remote.model.MyReviewDto
 import vn.edu.uit.nearby.data.remote.model.RejectOfferRequest
@@ -84,6 +85,12 @@ interface TransactionApiService {
         @Path("id") id: String,
         @Header("Idempotency-Key") idempotencyKey: String,
         @Body request: CancelTransactionRequest
+    ): TransactionDetailDto
+
+    @POST("api/v1/transactions/reservations")
+    suspend fun reserve(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body request: ReserveRequest
     ): TransactionDetailDto
 
     @POST("api/v1/transactions/mark-sold")

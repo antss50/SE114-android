@@ -10,8 +10,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import vn.edu.uit.nearby.core.network.SessionEvent
+import vn.edu.uit.nearby.fcm.EXTRA_DEEP_LINK
 import vn.edu.uit.nearby.ui.area.BrowseAreaPickerRoute
 import vn.edu.uit.nearby.ui.area.ManageAreasRoute
 import vn.edu.uit.nearby.ui.area.VerifyAreaMode
@@ -25,19 +27,23 @@ import vn.edu.uit.nearby.ui.auth.register.RegisterCompleteRoute
 import vn.edu.uit.nearby.ui.auth.register.RegisterPhoneRoute
 import vn.edu.uit.nearby.ui.auth.sanction.SanctionNoticeRoute
 import vn.edu.uit.nearby.ui.auth.splash.SplashRoute
+import vn.edu.uit.nearby.ui.chat.detail.ChatRoute
+import vn.edu.uit.nearby.ui.chat.list.ConversationListRoute
 import vn.edu.uit.nearby.ui.home.HomeRoute
 import vn.edu.uit.nearby.ui.listing.detail.ListingDetailRoute
 import vn.edu.uit.nearby.ui.listing.editor.ListingEditorRoute
 import vn.edu.uit.nearby.ui.listing.favorites.FavoritesRoute
 import vn.edu.uit.nearby.ui.listing.manage.MyListingsRoute
 import vn.edu.uit.nearby.ui.listing.map.MapDiscoveryRoute
+import vn.edu.uit.nearby.ui.notification.NotificationListRoute
+import vn.edu.uit.nearby.ui.notification.NotificationSettingsRoute
 import vn.edu.uit.nearby.ui.profile.ProfileRoute
-import vn.edu.uit.nearby.ui.transaction.TransactionDetailRoute
-import vn.edu.uit.nearby.ui.transaction.TransactionListRoute
 import vn.edu.uit.nearby.ui.profile.edit.EditProfileRoute
 import vn.edu.uit.nearby.ui.profile.publicprofile.PublicProfileRoute
 import vn.edu.uit.nearby.ui.profile.settings.BlockedUsersRoute
 import vn.edu.uit.nearby.ui.profile.settings.SettingsRoute
+import vn.edu.uit.nearby.ui.transaction.TransactionDetailRoute
+import vn.edu.uit.nearby.ui.transaction.TransactionListRoute
 
 @Serializable
 data object SplashDestination
@@ -153,6 +159,18 @@ data object TransactionListDestination
 @Serializable
 data class TransactionDetailDestination(val transactionId: String)
 
+@Serializable
+data object ConversationListDestination
+
+@Serializable
+data class ChatDestination(val conversationId: String)
+
+@Serializable
+data object NotificationListDestination
+
+@Serializable
+data object NotificationSettingsDestination
+
 @Composable
 fun NearbyNavHost(
     sessionEvents: SharedFlow<SessionEvent>,
@@ -161,6 +179,33 @@ fun NearbyNavHost(
     modifier: Modifier = Modifier
 ) {
     val navController = rememberNavController()
+
+    val openTab: (MainTab) -> Unit = { tab ->
+        if (tab == MainTab.EXPLORE) {
+            navController.popBackStack<HomeDestination>(inclusive = false)
+        } else {
+            val destination: Any = when (tab) {
+                MainTab.CHAT -> ConversationListDestination
+                MainTab.NOTIFICATIONS -> NotificationListDestination
+                else -> ProfileDestination
+            }
+            navController.navigate(destination) {
+                popUpTo<HomeDestination> { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
+    val openLogin: () -> Unit = { navController.navigate(LoginDestination()) { launchSingleTop = true } }
+    val openDeepLink: (String) -> Boolean = { link ->
+        val destination = destinationFor(link)
+        if (destination == HomeDestination) {
+            navController.popBackStack<HomeDestination>(inclusive = false)
+        } else if (destination != null) {
+            navController.navigate(destination) { launchSingleTop = true }
+        }
+        destination != null
+    }
 
     LaunchedEffect(sessionEvents) {
         sessionEvents.collect { event ->
@@ -203,6 +248,14 @@ fun NearbyNavHost(
             navController.navigate(SettingsDestination(verifyEmailToken = token)) {
                 launchSingleTop = true
             }
+            onDeepLinkConsumed()
+        } else {
+            val link = intent.getStringExtra(EXTRA_DEEP_LINK) ?: return@LaunchedEffect
+            // After a cold start, wait until the session is restored and Home is under the opened screen.
+            navController.currentBackStackEntryFlow.first {
+                runCatching { navController.getBackStackEntry<HomeDestination>() }.isSuccess
+            }
+            if (!openDeepLink(link)) openTab(MainTab.NOTIFICATIONS)
             onDeepLinkConsumed()
         }
     }
@@ -403,9 +456,7 @@ fun NearbyNavHost(
 
         composable<HomeDestination> {
             HomeRoute(
-                onOpenProfile = {
-                    navController.navigate(ProfileDestination)
-                },
+                bottomBar = { MainBottomBar(MainTab.EXPLORE, onSelect = openTab, onLogin = openLogin) },
                 onOpenManageAreas = {
                     navController.navigate(ManageAreasDestination)
                 },
@@ -437,6 +488,7 @@ fun NearbyNavHost(
 
         composable<ProfileDestination> {
             ProfileRoute(
+                bottomBar = { MainBottomBar(MainTab.PROFILE, onSelect = openTab, onLogin = openLogin) },
                 onBack = { navController.popBackStack() },
                 onLoggedOutToLogin = {
                     navController.navigate(LoginDestination()) {
@@ -563,6 +615,7 @@ fun NearbyNavHost(
                 onOpenBlockedUsers = {
                     navController.navigate(BlockedUsersDestination)
                 },
+                onOpenNotificationSettings = { navController.navigate(NotificationSettingsDestination) },
                 onAccountDeletedToLogin = { message ->
                     navController.navigate(LoginDestination(infoMessage = message)) {
                         popUpTo(0) { inclusive = true }
@@ -620,8 +673,45 @@ fun NearbyNavHost(
                 },
                 onOpenTransactions = {
                     navController.navigate(TransactionListDestination)
-                }
+                },
+                onOpenConversation = { id -> navController.navigate(ChatDestination(id)) { launchSingleTop = true } },
+                onOpenConversations = { openTab(MainTab.CHAT) },
+                onOpenLogin = openLogin,
+                onOpenManageAreas = { navController.navigate(ManageAreasDestination) },
+                onOpenSettings = { navController.navigate(SettingsDestination()) }
             )
+        }
+
+        composable<ConversationListDestination> {
+            ConversationListRoute(
+                onOpenConversation = { id -> navController.navigate(ChatDestination(id)) { launchSingleTop = true } },
+                bottomBar = { MainBottomBar(MainTab.CHAT, onSelect = openTab, onLogin = openLogin) }
+            )
+        }
+
+        composable<ChatDestination> { backStackEntry ->
+            val args = backStackEntry.toRoute<ChatDestination>()
+            ChatRoute(
+                conversationId = args.conversationId,
+                onBack = { navController.popBackStack() },
+                onOpenListing = { id ->
+                    navController.navigate(ListingDetailDestination(listingId = id)) { launchSingleTop = true }
+                },
+                onOpenProfile = { id -> navController.navigate(PublicProfileDestination(userId = id)) },
+                onOpenTransaction = { id -> navController.navigate(TransactionDetailDestination(id)) }
+            )
+        }
+
+        composable<NotificationListDestination> {
+            NotificationListRoute(
+                onOpenDeepLink = openDeepLink,
+                onOpenSettings = { navController.navigate(NotificationSettingsDestination) },
+                bottomBar = { MainBottomBar(MainTab.NOTIFICATIONS, onSelect = openTab, onLogin = openLogin) }
+            )
+        }
+
+        composable<NotificationSettingsDestination> {
+            NotificationSettingsRoute(onBack = { navController.popBackStack() })
         }
 
         composable<TransactionListDestination> {

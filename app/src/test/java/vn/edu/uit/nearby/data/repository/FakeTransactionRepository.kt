@@ -46,6 +46,9 @@ class FakeTransactionRepository : TransactionRepository {
     override suspend fun cancel(id: String, version: Long, reasonCode: String) =
         record("cancel $id v$version $reasonCode", commandResult)
 
+    override suspend fun reserve(listingId: String, buyerId: String) =
+        record("reserve $listingId $buyerId", commandResult)
+
     override suspend fun markSold(listingId: String, buyerId: String) =
         record("markSold $listingId $buyerId", commandResult)
 

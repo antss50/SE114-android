@@ -113,7 +113,7 @@ internal fun ListingDetailFooter(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Nhắn tin với $sellerShortName",
+                        text = if (listing.actions?.ownListing == true) "Tin nhắn" else "Nhắn tin với $sellerShortName",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,

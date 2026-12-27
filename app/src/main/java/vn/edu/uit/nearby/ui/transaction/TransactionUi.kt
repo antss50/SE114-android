@@ -91,6 +91,8 @@ fun formatTransactionError(error: DomainError): String = when (error) {
         "Giá đề nghị không hợp lệ. Tin này không nhận trả giá, giá là ${formatVnd(it)}."
     } ?: "Giá đề nghị không hợp lệ."
     DomainError.ListingAlreadyReserved -> "Tin đã được giữ cho người mua khác."
+    is DomainError.InvalidListingState -> "Trạng thái tin đăng không cho phép thao tác này."
+    DomainError.ContactNotAllowed -> "Không thể giao dịch với người dùng này."
     DomainError.OutOfRange -> "Tin nằm ngoài khu vực giao dịch của bạn."
     is DomainError.TradingGateFailed -> "Tài khoản chưa đủ điều kiện giao dịch: xác minh số điện thoại và khu vực, bật chia sẻ vị trí."
     DomainError.LocationConsentRequired -> "Bạn cần đồng ý chia sẻ vị trí chính xác trong Cài đặt trước khi check-in."
@@ -124,6 +126,7 @@ fun formatTransactionError(error: DomainError): String = when (error) {
     }
     is DomainError.NotFound -> "Không tìm thấy giao dịch."
     is DomainError.Unknown -> when (error.code) {
+        "NOT_A_CHAT_PARTNER" -> "Người này chưa nhắn tin về tin đăng của bạn."
         "SELF_ACTION_NOT_ALLOWED" -> "Bạn không thể mua tin của chính mình."
         else -> error.detail ?: "Nearby chưa xử lý được yêu cầu. Hãy thử lại."
     }

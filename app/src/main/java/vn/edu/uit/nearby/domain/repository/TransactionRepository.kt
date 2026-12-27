@@ -22,7 +22,10 @@ interface TransactionRepository {
     suspend fun confirmReceipt(id: String, version: Long): AppResult<TransactionDetail>
     suspend fun cancel(id: String, version: Long, reasonCode: String): AppResult<TransactionDetail>
 
-    /** Marks the listing sold to the buyer of this accepted transaction, who may deny it for 72 hours. */
+    /** Holds the listing at its list price for somebody who chatted about it. */
+    suspend fun reserve(listingId: String, buyerId: String): AppResult<TransactionDetail>
+
+    /** Marks the listing sold to its accepted buyer or to a chat partner, who may deny it for 72 hours. */
     suspend fun markSold(listingId: String, buyerId: String): AppResult<TransactionDetail>
     suspend fun denySale(id: String, version: Long): AppResult<TransactionDetail>
     suspend fun proposeAppointment(

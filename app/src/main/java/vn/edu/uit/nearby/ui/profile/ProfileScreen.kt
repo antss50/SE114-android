@@ -62,6 +62,7 @@ fun ProfileRoute(
     onOpenMyListings: () -> Unit = {},
     onOpenFavorites: () -> Unit = {},
     onOpenTransactions: () -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -98,6 +99,7 @@ fun ProfileRoute(
         onOpenMyListings = onOpenMyListings,
         onOpenFavorites = onOpenFavorites,
         onOpenTransactions = onOpenTransactions,
+        bottomBar = bottomBar,
         modifier = modifier
     )
 }
@@ -117,7 +119,8 @@ fun ProfileScreen(
     onOpenManageAreas: () -> Unit = {},
     onOpenMyListings: () -> Unit = {},
     onOpenFavorites: () -> Unit = {},
-    onOpenTransactions: () -> Unit = {}
+    onOpenTransactions: () -> Unit = {},
+    bottomBar: @Composable () -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -135,6 +138,7 @@ fun ProfileScreen(
         modifier = modifier,
         containerColor = NearbyColors.CanvasMint,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        bottomBar = bottomBar,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(

@@ -26,7 +26,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -34,10 +33,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
 import vn.edu.uit.nearby.core.designsystem.NearbyColors
 import vn.edu.uit.nearby.core.designsystem.NearbyTheme
 import vn.edu.uit.nearby.domain.model.ListingDetail
+import vn.edu.uit.nearby.ui.account.TradingGateDialog
+import vn.edu.uit.nearby.ui.chat.StartChatUiState
+import vn.edu.uit.nearby.ui.chat.StartChatViewModel
 import vn.edu.uit.nearby.domain.model.PublicSeller
 import vn.edu.uit.nearby.domain.model.PublicSellerReputation
 import vn.edu.uit.nearby.domain.model.SellerSummary
@@ -59,9 +60,48 @@ fun ListingDetailRoute(
     onEditListing: (String) -> Unit = {},
     onOpenTransaction: (String) -> Unit = {},
     onOpenTransactions: () -> Unit = {},
-    viewModel: ListingDetailViewModel = hiltViewModel()
+    onOpenConversation: (String) -> Unit = {},
+    onOpenConversations: () -> Unit = {},
+    onOpenLogin: () -> Unit = {},
+    onOpenManageAreas: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    viewModel: ListingDetailViewModel = hiltViewModel(),
+    startChatViewModel: StartChatViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val startChat by startChatViewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(startChat) {
+        when (val state = startChat) {
+            is StartChatUiState.Opened -> {
+                startChatViewModel.reset()
+                onOpenConversation(state.conversationId)
+            }
+            StartChatUiState.NeedsLogin -> {
+                startChatViewModel.reset()
+                onOpenLogin()
+            }
+            is StartChatUiState.Failed -> {
+                snackbarHostState.showSnackbar(state.message)
+                startChatViewModel.reset()
+            }
+            else -> Unit
+        }
+    }
+    (startChat as? StartChatUiState.GateFailed)?.let { gate ->
+        TradingGateDialog(
+            failures = gate.reasons,
+            onDismiss = startChatViewModel::reset,
+            onActionClick = { code ->
+                startChatViewModel.reset()
+                when (code) {
+                    "NO_VALID_AREA", "AREA_EXPIRED" -> onOpenManageAreas()
+                    else -> onOpenSettings()
+                }
+            }
+        )
+    }
 
     LaunchedEffect(listingId, latitude, longitude) {
         viewModel.load(listingId = listingId, latitude = latitude, longitude = longitude)
@@ -76,6 +116,9 @@ fun ListingDetailRoute(
         onEditListing = onEditListing,
         onOpenTransaction = onOpenTransaction,
         onOpenTransactions = onOpenTransactions,
+        onMessageSeller = startChatViewModel::open,
+        onOpenConversations = onOpenConversations,
+        snackbarHostState = snackbarHostState,
         modifier = modifier
     )
 }
@@ -91,9 +134,11 @@ fun ListingDetailScreen(
     onOpenSellerProfile: (String) -> Unit = {},
     onEditListing: (String) -> Unit = {},
     onOpenTransaction: (String) -> Unit = {},
-    onOpenTransactions: () -> Unit = {}
+    onOpenTransactions: () -> Unit = {},
+    onMessageSeller: (String) -> Unit = {},
+    onOpenConversations: () -> Unit = {},
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
-    val snackbarHostState = remember { SnackbarHostState() }
     var showOfferDialog by rememberSaveable { mutableStateOf(false) }
     if (showOfferDialog && state is ListingDetailUiState.Loaded) {
         MakeOfferDialog(
@@ -104,14 +149,6 @@ fun ListingDetailScreen(
                 onOpenTransaction(transactionId)
             }
         )
-    }
-    val coroutineScope = rememberCoroutineScope()
-
-    fun showComingSoon(message: String) {
-        coroutineScope.launch {
-            snackbarHostState.currentSnackbarData?.dismiss()
-            snackbarHostState.showSnackbar(message)
-        }
     }
 
     Scaffold(
@@ -179,7 +216,13 @@ fun ListingDetailScreen(
                     onMakeOffer = {
                         if (state.listing.actions?.ownListing == true) onOpenTransactions() else showOfferDialog = true
                     },
-                    onMessageSeller = { showComingSoon("Tính năng nhắn tin đang được phát triển.") }
+                    onMessageSeller = {
+                        if (state.listing.actions?.ownListing == true) {
+                            onOpenConversations()
+                        } else {
+                            onMessageSeller(state.listing.id)
+                        }
+                    }
                 )
             }
         }

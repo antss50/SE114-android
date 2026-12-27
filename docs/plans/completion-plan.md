@@ -76,7 +76,7 @@ Vì vậy thanh toán xếp cuối, dù backend đã có sẵn.
 
 - 0.2: nguyên nhân là trang lazy tải lâu hơn hạn chờ mặc định 1 s của Testing Library. Đã nâng hạn chờ lên 5 s.
 - 0.3: workflow ở `.github/workflows/ci.yml`, chưa chạy lần nào trên GitHub. `gradlew` đã được cấp quyền thực thi trong Git, nếu không runner Linux sẽ báo `Permission denied`.
-- 0.4: `RendezvousMapScreen` và `MapViewModel` được giữ lại vì là bộ chọn điểm hẹn, dùng cho việc 2.4 (A13). Hiện không có lối vào.
+- 0.4: `RendezvousMapScreen` và `MapViewModel` từng được giữ lại cho việc 2.4 (A13). Giai đoạn 2 đã thay bằng `MeetingPlacePicker` và xóa hai file này.
 - 0.5: `Home*` và `Profile*` thay cho `HomeStub*` và `ProfileStub*`.
 
 ### Giai đoạn 1: Đóng MVP
@@ -98,7 +98,7 @@ Vì vậy thanh toán xếp cuối, dù backend đã có sẵn.
 - 1.1: thứ tự ưu tiên là khu vực đã xác minh, khu vực tự chọn, GPS, rồi mặc định quanh UIT. Lựa chọn chỉ lưu trên máy, làm tròn khoảng 100 m.
 - 1.2: D1 đã chốt nên không còn việc code. Đã soạn đoạn mô tả trong [report-check-in.md](report-check-in.md), chưa đưa vào báo cáo.
 - 1.5: bên bị báo vắng mặt thấy hạn khiếu nại, nhưng nút khiếu nại chờ giai đoạn 3.
-- 1.6: đã có đánh dấu đã bán và từ chối bán trong màn chi tiết giao dịch. Giữ chỗ, và đánh dấu đã bán khi chưa có giao dịch, chờ 2.3.
+- 1.6: đã có đánh dấu đã bán và từ chối bán trong màn chi tiết giao dịch. Giữ chỗ, và đánh dấu đã bán khi chưa có giao dịch, đã làm cùng giai đoạn 2 trong menu của màn chat.
 
 ### Giai đoạn 2: Chat và thông báo
 
@@ -115,6 +115,14 @@ Vì vậy thanh toán xếp cuối, dù backend đã có sẵn.
 2.7 cần nhóm tạo dự án Firebase, đặt `google-services.json` ở app và `FCM_CREDENTIALS` ở backend. Không commit hai thứ này. Chưa có Firebase thì 2.1–2.6 vẫn làm được.
 
 **Xong khi:** hai máy nhắn tin tức thời; tắt mạng rồi bật lại không mất, không trùng tin; bấm thông báo mở đúng màn.
+
+**Trạng thái (27/12/2026):** đã viết xong phần app của 2.1–2.7, có unit test. Chưa kiểm tra tiêu chí "Xong khi": chưa chạy với backend thật, chưa thử trên máy, chưa có dự án Firebase.
+
+- 2.3: tin nhắn gửi qua REST, còn STOMP chỉ nhận (`messages`, `read-receipts`, `badges`). Nhờ vậy chỉ có một đường gửi, không cần kênh `acks` và `errors`. Tin chưa gửi được mã hóa và lưu trên máy, gửi lại với cùng `clientMsgId`, và bị xóa khi đăng xuất.
+- 2.3: socket đóng khi app xuống nền, vì backend không gửi push cho người đang kết nối. Khi mất socket mà màn chat đang mở, app tải lại tin mỗi 10 giây.
+- 2.3: `WS_STOMP_URL` của bản debug lấy theo `API_BASE_URL`. Bản release vẫn trỏ `api.example.com`, cần đặt địa chỉ thật ở giai đoạn 5.
+- 2.5: bốn mục Khám phá, Trò chuyện, Thông báo, Hồ sơ. Đăng tin vẫn là nút nổi ở Khám phá.
+- 2.7: cần `google-services.json` ở app và `FCM_CREDENTIALS` ở backend thì push mới chạy. Link `app://disputes/{id}` mở mục Thông báo cho tới khi có giai đoạn 3.
 
 ### Giai đoạn 3: Báo cáo, khiếu nại, kháng nghị
 

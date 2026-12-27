@@ -9,12 +9,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,7 +30,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,16 +39,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.maplibre.android.camera.CameraUpdateFactory
-import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.maps.MapLibreMap
-import vn.edu.uit.nearby.BuildConfig
 import vn.edu.uit.nearby.core.designsystem.NearbyColors
 import vn.edu.uit.nearby.core.designsystem.NearbyPrimaryButton
-import vn.edu.uit.nearby.ui.listing.components.MapLibreMapContainer
-
-private const val PICKER_ZOOM = 14.0
-private val PIN_SIZE = 44.dp
+import vn.edu.uit.nearby.ui.listing.components.CentrePinMap
 
 private val LOCATION_PERMISSIONS = arrayOf(
     Manifest.permission.ACCESS_FINE_LOCATION,
@@ -183,36 +173,5 @@ fun BrowseAreaPickerScreen(
                 }
             }
         }
-    }
-}
-
-/** The pin stays still and the map moves under it; the pin tip marks the middle of the map. */
-@Composable
-private fun CentrePinMap(
-    latitude: Double,
-    longitude: Double,
-    cameraMoves: Int,
-    onCentreChanged: (Double, Double) -> Unit
-) {
-    var map by remember { mutableStateOf<MapLibreMap?>(null) }
-    LaunchedEffect(map, cameraMoves) {
-        map?.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(latitude, longitude), PICKER_ZOOM))
-    }
-    LaunchedEffect(map) {
-        val ready = map ?: return@LaunchedEffect
-        ready.addOnCameraIdleListener {
-            ready.cameraPosition.target?.let { onCentreChanged(it.latitude, it.longitude) }
-        }
-    }
-    Box(contentAlignment = Alignment.Center) {
-        MapLibreMapContainer(styleUrl = BuildConfig.MAP_STYLE_URL, onMapReady = { map = it })
-        Icon(
-            imageVector = Icons.Default.LocationOn,
-            contentDescription = "Ghim khu vực đang chọn",
-            tint = NearbyColors.BrickRed,
-            modifier = Modifier
-                .size(PIN_SIZE)
-                .offset(y = -PIN_SIZE / 2)
-        )
     }
 }

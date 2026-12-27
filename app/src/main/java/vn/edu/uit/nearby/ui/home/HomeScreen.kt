@@ -26,15 +26,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Map
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -49,9 +46,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -102,7 +96,6 @@ import vn.edu.uit.nearby.ui.listing.components.formatSellerTier
 
 @Composable
 fun HomeRoute(
-    onOpenProfile: () -> Unit,
     onOpenListing: (listingId: String, latitude: Double?, longitude: Double?) -> Unit,
     onOpenLogin: () -> Unit,
     modifier: Modifier = Modifier,
@@ -110,6 +103,7 @@ fun HomeRoute(
     onOpenCreateListing: () -> Unit = {},
     onOpenMapDiscovery: () -> Unit = {},
     onOpenAreaPicker: () -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -122,11 +116,11 @@ fun HomeRoute(
         onOpenListing = { listingId ->
             onOpenListing(listingId, uiState.resolvedLatitude, uiState.resolvedLongitude)
         },
-        onOpenProfile = if (uiState.isGuest) onOpenLogin else onOpenProfile,
         onOpenManageAreas = if (uiState.isGuest) onOpenAreaPicker else onOpenManageAreas,
         onOpenAreaPicker = onOpenAreaPicker,
         onOpenCreateListing = if (uiState.isGuest) onOpenLogin else onOpenCreateListing,
         onOpenMapDiscovery = onOpenMapDiscovery,
+        bottomBar = bottomBar,
         modifier = modifier
     )
 }
@@ -139,12 +133,12 @@ fun HomeScreen(
     onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
     onOpenListing: (String) -> Unit,
-    onOpenProfile: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenManageAreas: () -> Unit = {},
     onOpenCreateListing: () -> Unit = {},
     onOpenMapDiscovery: () -> Unit = {},
-    onOpenAreaPicker: () -> Unit = {}
+    onOpenAreaPicker: () -> Unit = {},
+    bottomBar: @Composable () -> Unit = {}
 ) {
     var showFilterSheet by remember { mutableStateOf(false) }
     val activeArea = state.profile?.areas?.firstOrNull { it.active }
@@ -248,48 +242,7 @@ fun HomeScreen(
                 )
             }
         },
-        bottomBar = {
-            NavigationBar(
-                containerColor = NearbyColors.PureWhite,
-                tonalElevation = 2.dp
-            ) {
-                NavigationBarItem(
-                    selected = true,
-                    onClick = {},
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Outlined.Explore,
-                            contentDescription = "Khám phá"
-                        )
-                    },
-                    label = { Text("Khám phá") },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = NearbyColors.DeepPine,
-                        selectedTextColor = NearbyColors.DeepPine,
-                        indicatorColor = NearbyColors.ActiveNavIndicator
-                    )
-                )
-                NavigationBarItem(
-                    selected = false,
-                    onClick = onOpenProfile,
-                    icon = {
-                        Icon(
-                            imageVector = if (state.isGuest) {
-                                Icons.AutoMirrored.Outlined.Login
-                            } else {
-                                Icons.Outlined.Person
-                            },
-                            contentDescription = if (state.isGuest) "Đăng nhập" else "Hồ sơ của tôi"
-                        )
-                    },
-                    label = { Text(if (state.isGuest) "Đăng nhập" else "Hồ sơ") },
-                    colors = NavigationBarItemDefaults.colors(
-                        unselectedIconColor = NearbyColors.MutedSlate,
-                        unselectedTextColor = NearbyColors.MutedSlate
-                    )
-                )
-            }
-        }
+        bottomBar = bottomBar
     ) { innerPadding ->
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
@@ -871,8 +824,7 @@ private fun HomeScreenPreview() {
             onQueryChange = {},
             onRefresh = {},
             onLoadMore = {},
-            onOpenListing = {},
-            onOpenProfile = {}
+            onOpenListing = {}
         )
     }
 }

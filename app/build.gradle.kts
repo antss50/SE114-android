@@ -54,6 +54,7 @@ android {
         debug {
             enableUnitTestCoverage = true
             buildConfigField("String", "API_BASE_URL", "\"$debugApiBaseUrl\"")
+            buildConfigField("String", "WS_STOMP_URL", "\"${debugApiBaseUrl.replaceFirst("http", "ws")}ws\"")
         }
         release {
             isMinifyEnabled = false

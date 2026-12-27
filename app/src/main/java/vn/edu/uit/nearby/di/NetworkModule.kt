@@ -14,12 +14,15 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import vn.edu.uit.nearby.BuildConfig
 import vn.edu.uit.nearby.core.network.AuthInterceptor
 import vn.edu.uit.nearby.core.network.TokenAuthenticator
-import vn.edu.uit.nearby.core.realtime.StompClientManager
+import vn.edu.uit.nearby.core.realtime.KrossbowStompSocket
+import vn.edu.uit.nearby.core.realtime.StompSocket
 import vn.edu.uit.nearby.data.remote.api.AreaApiService
 import vn.edu.uit.nearby.data.remote.api.ReputationApiService
 import vn.edu.uit.nearby.data.remote.api.TransactionApiService
 import vn.edu.uit.nearby.data.remote.api.AuthApiService
+import vn.edu.uit.nearby.data.remote.api.ChatApiService
 import vn.edu.uit.nearby.data.remote.api.ListingApiService
+import vn.edu.uit.nearby.data.remote.api.NotificationApiService
 import vn.edu.uit.nearby.data.remote.api.UserApiService
 import java.util.concurrent.TimeUnit
 import javax.inject.Qualifier
@@ -153,6 +156,16 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideStompClientManager(okHttpClient: OkHttpClient): StompClientManager =
-        StompClientManager(okHttpClient)
+    fun provideChatApiService(retrofit: Retrofit): ChatApiService =
+        retrofit.create(ChatApiService::class.java)
+
+    @Provides
+    @Singleton
+    fun provideNotificationApiService(retrofit: Retrofit): NotificationApiService =
+        retrofit.create(NotificationApiService::class.java)
+
+    @Provides
+    @Singleton
+    fun provideStompSocket(okHttpClient: OkHttpClient): StompSocket =
+        KrossbowStompSocket(okHttpClient, BuildConfig.WS_STOMP_URL)
 }

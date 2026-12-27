@@ -30,13 +30,16 @@ internal fun MapLibreMapContainer(
                 Lifecycle.Event.ON_RESUME -> mapView.onResume()
                 Lifecycle.Event.ON_PAUSE -> mapView.onPause()
                 Lifecycle.Event.ON_STOP -> mapView.onStop()
-                Lifecycle.Event.ON_DESTROY -> mapView.onDestroy()
                 else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+            // Also when only the map leaves the screen, which the lifecycle does not report.
+            mapView.onPause()
+            mapView.onStop()
+            mapView.onDestroy()
         }
     }
 

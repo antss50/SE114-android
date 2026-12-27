@@ -5,14 +5,20 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import dagger.hilt.android.HiltAndroidApp
 import org.maplibre.android.MapLibre
+import vn.edu.uit.nearby.data.realtime.ChatConnection
+import javax.inject.Inject
 
 @HiltAndroidApp
 class NearbyApplication : Application() {
+
+    @Inject
+    lateinit var chatConnection: ChatConnection
 
     override fun onCreate() {
         super.onCreate()
         MapLibre.getInstance(this)
         createNotificationChannel()
+        chatConnection.start()
     }
 
     private fun createNotificationChannel() {

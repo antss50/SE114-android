@@ -16,6 +16,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
 import vn.edu.uit.nearby.core.designsystem.NearbyTheme
 import vn.edu.uit.nearby.core.network.SessionEventBus
+import vn.edu.uit.nearby.data.realtime.ChatConnection
 import vn.edu.uit.nearby.ui.navigation.NearbyNavHost
 import javax.inject.Inject
 
@@ -24,6 +25,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var sessionEventBus: SessionEventBus
+
+    @Inject
+    lateinit var chatConnection: ChatConnection
 
     private val deepLinkIntentState = MutableStateFlow<Intent?>(null)
 
@@ -35,7 +39,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         requestNotificationPermissionIfNeeded()
-        deepLinkIntentState.value = intent
+        // A recreated activity gets the same intent again, which was already followed.
+        if (savedInstanceState == null) deepLinkIntentState.value = intent
 
         setContent {
             val pendingDeepLink by deepLinkIntentState.collectAsStateWithLifecycle()
@@ -47,6 +52,16 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        chatConnection.onForeground()
+    }
+
+    override fun onStop() {
+        if (!isChangingConfigurations) chatConnection.onBackground()
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {
