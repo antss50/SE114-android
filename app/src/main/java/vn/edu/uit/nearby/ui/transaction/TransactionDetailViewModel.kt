@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,7 +43,8 @@ data class CheckInUi(
 data class ReviewUi(
     val context: ReviewContext? = null,
     val tags: List<ReviewTag> = emptyList(),
-    val submitting: Boolean = false
+    val submitting: Boolean = false,
+    val editing: Boolean = false
 )
 
 data class TransactionDetailUiState(
@@ -54,6 +56,8 @@ data class TransactionDetailUiState(
     val loadError: String? = null,
     val message: String? = null,
     val checkIn: CheckInUi = CheckInUi(),
+    /** The meeting is confirmed and the grace period after it has passed. */
+    val canReportNoShow: Boolean = false,
     val review: ReviewUi = ReviewUi()
 )
 
@@ -83,28 +87,30 @@ class TransactionDetailViewModel @Inject constructor(
         pollJob = viewModelScope.launch {
             while (isActive) {
                 delay(POLL_MILLIS)
-                if (!_uiState.value.busy && !_uiState.value.checkIn.running) refresh(initial = false)
+                if (!_uiState.value.busy && !_uiState.value.checkIn.running) refresh(announce = true)
             }
         }
     }
 
     fun consumeMessage() = _uiState.update { it.copy(message = null) }
 
-    fun reload() = viewModelScope.launch { refresh(initial = false) }
+    fun reload() = viewModelScope.launch { refresh(announce = true) }
 
-    private suspend fun refresh(initial: Boolean) {
+    /** [announce] tells what the other phone changed; off after the user's own action, which has its own message. */
+    private suspend fun refresh(initial: Boolean = false, announce: Boolean = false) {
         val id = transactionId ?: return
         if (initial) _uiState.update { it.copy(loading = true, loadError = null) }
         when (val result = transactions.getTransaction(id)) {
             is AppResult.Success -> {
                 val old = _uiState.value.detail
                 val new = result.data
-                val changeNotice = changeNotice(old, new)
+                val changeNotice = if (announce) changeNotice(old, new) else null
                 _uiState.update {
                     it.copy(
                         loading = false,
                         detail = new,
                         message = changeNotice ?: it.message,
+                        canReportNoShow = canReportNoShow(new, Instant.now()),
                         checkIn = if (old?.currentAppointment?.id != new.currentAppointment?.id) {
                             CheckInUi()
                         } else {
@@ -133,6 +139,7 @@ class TransactionDetailViewModel @Inject constructor(
                 "Có lịch hẹn mới: ${newAppointment.placeName}, ${formatTime(newAppointment.meetAt)}"
             newAppointment != null && oldAppointment?.status != newAppointment.status ->
                 "Lịch hẹn: ${appointmentStatusLabel(newAppointment.status)}"
+            old.noShowAppointment == null && new.noShowAppointment != null -> "Có báo vắng mặt cho lịch hẹn"
             oldAppointment != null && newAppointment == null -> "Lịch hẹn đã bị hủy hoặc từ chối"
             else -> null
         }
@@ -182,6 +189,14 @@ class TransactionDetailViewModel @Inject constructor(
 
     fun confirmReceipt() = act("Đã xác nhận nhận hàng.") { d -> transactions.confirmReceipt(d.summary.id, d.version) }
 
+    fun markSold() = act("Đã đánh dấu bán. Người mua có 72 giờ để từ chối nếu không đúng.") { d ->
+        transactions.markSold(d.summary.listingId, d.summary.counterpartId)
+    }
+
+    fun denySale() = act("Đã từ chối. Giao dịch bị hủy và tin mở bán lại.") { d ->
+        transactions.denySale(d.summary.id, d.version)
+    }
+
     fun cancel(reasonCode: String) = act("Đã hủy giao dịch.") { d -> transactions.cancel(d.summary.id, d.version, reasonCode) }
 
     private fun act(success: String, call: suspend (TransactionDetail) -> AppResult<TransactionDetail>) {
@@ -197,7 +212,7 @@ class TransactionDetailViewModel @Inject constructor(
                 is AppResult.Error -> {
                     _uiState.update { it.copy(busy = false, message = formatTransactionError(result.error)) }
                     if (result.error is DomainError.ConcurrentModification || result.error is DomainError.Conflict) {
-                        refresh(initial = false)
+                        refresh()
                     }
                 }
             }
@@ -218,16 +233,19 @@ class TransactionDetailViewModel @Inject constructor(
         }
         _uiState.update { it.copy(busy = true) }
         viewModelScope.launch {
-            val point = if (useMyLocation) {
-                currentFix()?.let { MeetingPoint(it.latitude, it.longitude) }
-            } else {
-                _uiState.value.listingPoint
+            val myPoint = if (useMyLocation) currentFix()?.let { MeetingPoint(it.latitude, it.longitude) } else null
+            if (useMyLocation && myPoint == null) {
+                _uiState.update {
+                    it.copy(busy = false, message = "Chưa lấy được vị trí của bạn nên chưa gửi lịch hẹn. Hãy bật GPS và thử lại.")
+                }
+                return@launch
             }
+            val point = myPoint ?: _uiState.value.listingPoint
             val meetAt = Instant.now().plus(minutesFromNow, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.MINUTES)
             when (val result = transactions.proposeAppointment(detail.summary.id, meetAt.toString(), placeName, point, note)) {
                 is AppResult.Success -> {
                     _uiState.update { it.copy(busy = false, message = "Đã gửi lịch hẹn. Chờ bên kia xác nhận.") }
-                    refresh(initial = false)
+                    refresh()
                 }
                 is AppResult.Error -> _uiState.update {
                     it.copy(busy = false, message = formatTransactionError(result.error))
@@ -236,29 +254,30 @@ class TransactionDetailViewModel @Inject constructor(
         }
     }
 
-    fun confirmMeeting() = answerMeeting(confirm = true)
+    fun confirmMeeting() = updateMeeting("Đã chốt lịch hẹn.", transactions::confirmAppointment)
 
-    fun declineMeeting() = answerMeeting(confirm = false)
+    fun declineMeeting() = updateMeeting("Đã từ chối lịch hẹn.", transactions::declineAppointment)
 
-    private fun answerMeeting(confirm: Boolean) {
+    fun cancelMeeting() = updateMeeting("Đã hủy lịch hẹn. Giao dịch vẫn giữ nguyên.", transactions::cancelAppointment)
+
+    fun reportNoShow() = updateMeeting("Đã báo vắng mặt. Bên kia có 48 giờ để khiếu nại.", transactions::reportNoShow)
+
+    private fun updateMeeting(success: String, call: suspend (String) -> AppResult<Unit>) {
         val appointment = _uiState.value.detail?.currentAppointment ?: return
+        if (_uiState.value.busy) return
         _uiState.update { it.copy(busy = true) }
         viewModelScope.launch {
-            val result = if (confirm) {
-                transactions.confirmAppointment(appointment.id)
-            } else {
-                transactions.declineAppointment(appointment.id)
-            }
+            val result = call(appointment.id)
             _uiState.update {
                 it.copy(
                     busy = false,
                     message = when (result) {
-                        is AppResult.Success -> if (confirm) "Đã chốt lịch hẹn." else "Đã từ chối lịch hẹn."
+                        is AppResult.Success -> success
                         is AppResult.Error -> formatTransactionError(result.error)
                     }
                 )
             }
-            refresh(initial = false)
+            refresh()
         }
     }
 
@@ -282,21 +301,24 @@ class TransactionDetailViewModel @Inject constructor(
         viewModelScope.launch {
             val fix = currentFix()
             val problem = checkInFixProblem(fix?.accuracyMeters)
-            when {
-                fix == null || problem != null -> failCheckIn(problem!!, gps = true)
-                else -> when (val result = transactions.checkIn(appointment.id, fix)) {
-                    is AppResult.Success -> {
-                        _uiState.update {
-                            it.copy(checkIn = it.checkIn.copy(running = false, myCheckInAt = result.data))
-                        }
-                        _uiState.value.detail?.let { refreshCheckInState(it) }
-                    }
-                    is AppResult.Error -> failCheckIn(
-                        formatTransactionError(result.error),
-                        gps = result.error is DomainError.CheckInFixStale
-                    )
-                }
+            if (problem != null) {
+                failCheckIn(problem, gps = true)
+            } else if (fix != null) {
+                sendCheckIn(appointment.id, fix)
             }
+        }
+    }
+
+    private suspend fun sendCheckIn(appointmentId: String, fix: CheckInFix) {
+        when (val result = transactions.checkIn(appointmentId, fix)) {
+            is AppResult.Success -> {
+                _uiState.update { it.copy(checkIn = it.checkIn.copy(running = false, myCheckInAt = result.data)) }
+                _uiState.value.detail?.let { refreshCheckInState(it) }
+            }
+            is AppResult.Error -> failCheckIn(
+                formatTransactionError(result.error),
+                gps = result.error is DomainError.CheckInFixStale
+            )
         }
     }
 
@@ -304,33 +326,56 @@ class TransactionDetailViewModel @Inject constructor(
         it.copy(checkIn = it.checkIn.copy(running = false, error = message, gpsProblem = gps))
     }
 
-    private suspend fun currentFix(): CheckInFix? = runCatching { locationTracker.getFreshGpsFix() }
-        .getOrNull()
-        ?.let { CheckInFix(it.latitude, it.longitude, it.accuracyMeters, it.fixTimeIso) }
+    private suspend fun currentFix(): CheckInFix? = try {
+        locationTracker.getFreshGpsFix()
+            ?.let { CheckInFix(it.latitude, it.longitude, it.accuracyMeters, it.fixTimeIso) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
 
     // --- Review (W11-B) ----------------------------------------------------------------
 
+    fun startEditingReview() = _uiState.update { it.copy(review = it.review.copy(editing = true)) }
+
+    fun stopEditingReview() = _uiState.update { it.copy(review = it.review.copy(editing = false)) }
+
+    /** Sends a new review, or saves the edited one while it is still pending. */
     fun submitReview(input: ReviewInput) {
         val id = transactionId ?: return
+        if (_uiState.value.review.submitting) return
         if (input.stars !in 1..5) {
             _uiState.update { it.copy(message = "Chọn số sao từ 1 đến 5.") }
             return
         }
+        val edited = _uiState.value.review.takeIf { it.editing }?.context?.myReview
         _uiState.update { it.copy(review = it.review.copy(submitting = true)) }
         viewModelScope.launch {
-            val result = transactions.submitReview(id, input)
+            val result = if (edited == null) {
+                transactions.submitReview(id, input)
+            } else {
+                transactions.editReview(edited.id, edited.version, input)
+            }
             _uiState.update {
                 it.copy(
-                    review = it.review.copy(submitting = false),
+                    review = it.review.copy(
+                        submitting = false,
+                        editing = it.review.editing && result is AppResult.Error && !result.error.makesReviewStale()
+                    ),
                     message = when (result) {
-                        is AppResult.Success -> "Đã gửi đánh giá. Đánh giá hiện khi cả hai bên đã gửi."
-                        is AppResult.Error -> formatTransactionError(result.error)
+                        is AppResult.Success ->
+                            if (edited == null) "Đã gửi đánh giá. $REVIEW_PUBLICATION_RULE" else "Đã cập nhật đánh giá."
+                        is AppResult.Error -> formatReviewError(result.error)
                     }
                 )
             }
             loadReview()
         }
     }
+
+    private fun DomainError.makesReviewStale(): Boolean = this is DomainError.ConcurrentModification ||
+        this is DomainError.Conflict || this is DomainError.NotFound
 
     /** Tags that fit the partner: seller-only tags apply when the partner sold the item. */
     fun tagsForPartner(): List<ReviewTag> {

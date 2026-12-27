@@ -6,3 +6,6 @@ data class Coordinates(
     val accuracyMeters: Float? = null
 )
 
+/** Where browsing starts when there is no verified area, chosen area or GPS fix (UIT, Thủ Đức). */
+val DEFAULT_BROWSE_COORDINATES = Coordinates(latitude = 10.8700, longitude = 106.8000)
+

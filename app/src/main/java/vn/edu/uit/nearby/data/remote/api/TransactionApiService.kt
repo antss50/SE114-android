@@ -3,6 +3,7 @@ package vn.edu.uit.nearby.data.remote.api
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -13,6 +14,8 @@ import vn.edu.uit.nearby.data.remote.model.CheckInProgressDto
 import vn.edu.uit.nearby.data.remote.model.CheckInReceiptDto
 import vn.edu.uit.nearby.data.remote.model.CheckInRequest
 import vn.edu.uit.nearby.data.remote.model.CreateOfferRequest
+import vn.edu.uit.nearby.data.remote.model.EditReviewRequest
+import vn.edu.uit.nearby.data.remote.model.MarkSoldRequest
 import vn.edu.uit.nearby.data.remote.model.MeetingRequest
 import vn.edu.uit.nearby.data.remote.model.MyReviewDto
 import vn.edu.uit.nearby.data.remote.model.RejectOfferRequest
@@ -83,6 +86,19 @@ interface TransactionApiService {
         @Body request: CancelTransactionRequest
     ): TransactionDetailDto
 
+    @POST("api/v1/transactions/mark-sold")
+    suspend fun markSold(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body request: MarkSoldRequest
+    ): TransactionDetailDto
+
+    @POST("api/v1/transactions/{id}/deny-sale")
+    suspend fun denySale(
+        @Path("id") id: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body request: TransactionVersionRequest
+    ): TransactionDetailDto
+
     @POST("api/v1/transactions/{id}/appointments")
     suspend fun proposeAppointment(
         @Path("id") id: String,
@@ -99,6 +115,20 @@ interface TransactionApiService {
 
     @POST("api/v1/appointments/{id}/decline")
     suspend fun declineAppointment(
+        @Path("id") appointmentId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: Map<String, String> = emptyMap()
+    ): AppointmentDto
+
+    @POST("api/v1/appointments/{id}/cancel")
+    suspend fun cancelAppointment(
+        @Path("id") appointmentId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: Map<String, String> = emptyMap()
+    ): AppointmentDto
+
+    @POST("api/v1/appointments/{id}/report-no-show")
+    suspend fun reportNoShow(
         @Path("id") appointmentId: String,
         @Header("Idempotency-Key") idempotencyKey: String,
         @Body body: Map<String, String> = emptyMap()
@@ -132,5 +162,11 @@ interface TransactionApiService {
         @Path("id") transactionId: String,
         @Header("Idempotency-Key") idempotencyKey: String,
         @Body request: SubmitReviewRequest
+    ): MyReviewDto
+
+    @PATCH("api/v1/reviews/{id}")
+    suspend fun editReview(
+        @Path("id") reviewId: String,
+        @Body request: EditReviewRequest
     ): MyReviewDto
 }

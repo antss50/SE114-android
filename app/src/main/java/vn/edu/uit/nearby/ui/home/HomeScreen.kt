@@ -101,20 +101,20 @@ import vn.edu.uit.nearby.ui.listing.components.formatListingPrice
 import vn.edu.uit.nearby.ui.listing.components.formatSellerTier
 
 @Composable
-fun HomeStubRoute(
+fun HomeRoute(
     onOpenProfile: () -> Unit,
-    onOpenRendezvousMap: () -> Unit,
     onOpenListing: (listingId: String, latitude: Double?, longitude: Double?) -> Unit,
     onOpenLogin: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenManageAreas: () -> Unit = {},
     onOpenCreateListing: () -> Unit = {},
     onOpenMapDiscovery: () -> Unit = {},
-    viewModel: HomeStubViewModel = hiltViewModel()
+    onOpenAreaPicker: () -> Unit = {},
+    viewModel: HomeViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    HomeStubScreen(
+    HomeScreen(
         state = uiState,
         onQueryChange = viewModel::updateQuery,
         onRefresh = { viewModel.refresh() },
@@ -123,35 +123,35 @@ fun HomeStubRoute(
             onOpenListing(listingId, uiState.resolvedLatitude, uiState.resolvedLongitude)
         },
         onOpenProfile = if (uiState.isGuest) onOpenLogin else onOpenProfile,
-        onOpenManageAreas = if (uiState.isGuest) onOpenLogin else onOpenManageAreas,
+        onOpenManageAreas = if (uiState.isGuest) onOpenAreaPicker else onOpenManageAreas,
+        onOpenAreaPicker = onOpenAreaPicker,
         onOpenCreateListing = if (uiState.isGuest) onOpenLogin else onOpenCreateListing,
         onOpenMapDiscovery = onOpenMapDiscovery,
-        onOpenRendezvousMap = onOpenRendezvousMap,
         modifier = modifier
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeStubScreen(
-    state: HomeStubUiState,
+fun HomeScreen(
+    state: HomeUiState,
     onQueryChange: (FeedQuery) -> Unit,
     onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
     onOpenListing: (String) -> Unit,
     onOpenProfile: () -> Unit,
-    onOpenRendezvousMap: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenManageAreas: () -> Unit = {},
     onOpenCreateListing: () -> Unit = {},
-    onOpenMapDiscovery: () -> Unit = {}
+    onOpenMapDiscovery: () -> Unit = {},
+    onOpenAreaPicker: () -> Unit = {}
 ) {
     var showFilterSheet by remember { mutableStateOf(false) }
     val activeArea = state.profile?.areas?.firstOrNull { it.active }
         ?: state.profile?.areas?.firstOrNull()
     val areaLabel = when {
         activeArea != null -> activeArea.localityName ?: activeArea.label
-        state.isGuest -> "Chế độ dùng thử"
+        state.isGuest -> "Chọn khu vực"
         else -> "Chưa xác minh khu vực"
     }
     val gridState = rememberLazyGridState()
@@ -306,7 +306,8 @@ fun HomeStubScreen(
                     state = state,
                     activeAreaLabel = activeArea?.localityName ?: activeArea?.label,
                     onQueryChange = onQueryChange,
-                    onOpenFilters = { showFilterSheet = true }
+                    onOpenFilters = { showFilterSheet = true },
+                    onOpenAreaPicker = onOpenAreaPicker
                 )
             }
             items(state.items, key = ListingCard::id) { listing ->
@@ -371,10 +372,11 @@ fun HomeStubScreen(
 
 @Composable
 private fun FeedHeader(
-    state: HomeStubUiState,
+    state: HomeUiState,
     activeAreaLabel: String?,
     onQueryChange: (FeedQuery) -> Unit,
-    onOpenFilters: () -> Unit
+    onOpenFilters: () -> Unit,
+    onOpenAreaPicker: () -> Unit
 ) {
     val focusManager = LocalFocusManager.current
     val query = state.query
@@ -464,7 +466,8 @@ private fun FeedHeader(
                 Text(
                     text = when {
                         state.usingActiveArea && !activeAreaLabel.isNullOrBlank() -> activeAreaLabel
-                        state.isGuest -> "Khu vực gần bạn (Dùng thử)"
+                        state.locationSource == FeedLocationSource.CHOSEN -> "Khu vực bạn đã chọn"
+                        state.locationSource == FeedLocationSource.DEFAULT -> "Quanh UIT, Thủ Đức (mặc định)"
                         else -> "Khu vực gần bạn"
                     },
                     color = NearbyColors.DeepPine,
@@ -478,6 +481,14 @@ private fun FeedHeader(
                     color = NearbyColors.MutedSlate,
                     style = MaterialTheme.typography.bodySmall
                 )
+                if (state.locationSource != null && !state.usingActiveArea) {
+                    TextButton(
+                        onClick = onOpenAreaPicker,
+                        contentPadding = PaddingValues(0.dp)
+                    ) {
+                        Text("Chọn khu vực trên bản đồ")
+                    }
+                }
             }
             FilterChip(
                 selected = query.radiusKm == 4,
@@ -809,10 +820,10 @@ private fun SearchFilterBottomSheet(
 
 @Preview(showBackground = true)
 @Composable
-private fun HomeStubScreenPreview() {
+private fun HomeScreenPreview() {
     NearbyTheme {
-        HomeStubScreen(
-            state = HomeStubUiState(
+        HomeScreen(
+            state = HomeUiState(
                 profile = UserProfile(
                     id = "1",
                     phone = "+84912345678",
@@ -855,14 +866,13 @@ private fun HomeStubScreenPreview() {
                     )
                 ),
                 isLoading = false,
-                usingActiveArea = true
+                locationSource = FeedLocationSource.ACTIVE_AREA
             ),
             onQueryChange = {},
             onRefresh = {},
             onLoadMore = {},
             onOpenListing = {},
-            onOpenProfile = {},
-            onOpenRendezvousMap = {}
+            onOpenProfile = {}
         )
     }
 }

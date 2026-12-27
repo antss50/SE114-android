@@ -11,7 +11,9 @@ import vn.edu.uit.nearby.data.remote.model.AppointmentDto
 import vn.edu.uit.nearby.data.remote.model.CancelTransactionRequest
 import vn.edu.uit.nearby.data.remote.model.CheckInRequest
 import vn.edu.uit.nearby.data.remote.model.CreateOfferRequest
+import vn.edu.uit.nearby.data.remote.model.EditReviewRequest
 import vn.edu.uit.nearby.data.remote.model.GeoPointDto
+import vn.edu.uit.nearby.data.remote.model.MarkSoldRequest
 import vn.edu.uit.nearby.data.remote.model.MeetingRequest
 import vn.edu.uit.nearby.data.remote.model.MyReviewDto
 import vn.edu.uit.nearby.data.remote.model.PartnerReviewDto
@@ -26,6 +28,7 @@ import vn.edu.uit.nearby.domain.model.Appointment
 import vn.edu.uit.nearby.domain.model.CheckInFix
 import vn.edu.uit.nearby.domain.model.CheckInState
 import vn.edu.uit.nearby.domain.model.MeetingPoint
+import vn.edu.uit.nearby.domain.model.MyReview
 import vn.edu.uit.nearby.domain.model.ReviewContext
 import vn.edu.uit.nearby.domain.model.ReviewInput
 import vn.edu.uit.nearby.domain.model.ReviewSummary
@@ -82,6 +85,14 @@ class TransactionRepositoryImpl @Inject constructor(
         api.cancel(id, keys.generate(), CancelTransactionRequest(version, reasonCode)).toDomain()
     }
 
+    override suspend fun markSold(listingId: String, buyerId: String) = safeCall {
+        api.markSold(keys.generate(), MarkSoldRequest(listingId, buyerId)).toDomain()
+    }
+
+    override suspend fun denySale(id: String, version: Long) = safeCall {
+        api.denySale(id, keys.generate(), TransactionVersionRequest(version)).toDomain()
+    }
+
     override suspend fun proposeAppointment(
         id: String,
         meetAtIso: String,
@@ -109,6 +120,16 @@ class TransactionRepositoryImpl @Inject constructor(
 
     override suspend fun declineAppointment(appointmentId: String) = safeCall {
         api.declineAppointment(appointmentId, keys.generate())
+        Unit
+    }
+
+    override suspend fun cancelAppointment(appointmentId: String) = safeCall {
+        api.cancelAppointment(appointmentId, keys.generate())
+        Unit
+    }
+
+    override suspend fun reportNoShow(appointmentId: String) = safeCall {
+        api.reportNoShow(appointmentId, keys.generate())
         Unit
     }
 
@@ -153,7 +174,21 @@ class TransactionRepositoryImpl @Inject constructor(
                 stars = input.stars,
                 tagCodes = input.tagCodes,
                 wouldTradeAgain = input.wouldTradeAgain,
-                comment = input.comment?.trim()?.takeIf { it.isNotEmpty() }
+                comment = input.trimmedComment()
+            )
+        )
+        Unit
+    }
+
+    override suspend fun editReview(reviewId: String, version: Long, input: ReviewInput) = safeCall {
+        api.editReview(
+            reviewId,
+            EditReviewRequest(
+                stars = input.stars,
+                tagCodes = input.tagCodes,
+                wouldTradeAgain = input.wouldTradeAgain,
+                comment = input.trimmedComment(),
+                version = version
             )
         )
         Unit
@@ -170,6 +205,8 @@ class TransactionRepositoryImpl @Inject constructor(
             }
         }
 }
+
+private fun ReviewInput.trimmedComment(): String? = comment?.trim()?.takeIf { it.isNotEmpty() }
 
 private fun TransactionSummaryDto.toDomain() = TransactionSummary(
     id = id,
@@ -191,13 +228,16 @@ private fun AppointmentDto.toDomain() = Appointment(
     placeName = placeName,
     place = place?.let { MeetingPoint(it.latitude, it.longitude) },
     note = note,
-    status = status
+    status = status,
+    noShowReportedBy = noShowReportedBy,
+    contestDeadlineAt = contestDeadlineAt
 )
 
 private fun TransactionDetailDto.toDomain() = TransactionDetail(
     summary = summary.toDomain(),
     listPrice = listPrice,
     note = note,
+    saleMarkedAt = saleMarkedAt,
     sellerConfirmedAt = sellerConfirmedAt,
     buyerConfirmedAt = buyerConfirmedAt,
     autoCompleteAt = autoCompleteAt,
@@ -216,11 +256,16 @@ private fun ReviewTagDto.toDomain() = ReviewTag(
     appliesTo = appliesTo
 )
 
-private fun MyReviewDto.toDomain() = ReviewSummary(
-    stars = stars,
-    tags = tags.map { it.toDomain() },
-    comment = comment,
-    status = status
+private fun MyReviewDto.toDomain() = MyReview(
+    id = id,
+    version = version,
+    wouldTradeAgain = wouldTradeAgain,
+    content = ReviewSummary(
+        stars = stars,
+        tags = tags.map { it.toDomain() },
+        comment = comment,
+        status = status
+    )
 )
 
 private fun PartnerReviewDto.toDomain() = ReviewSummary(

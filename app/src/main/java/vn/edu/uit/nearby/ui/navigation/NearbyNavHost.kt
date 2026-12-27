@@ -12,6 +12,7 @@ import androidx.navigation.toRoute
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.serialization.Serializable
 import vn.edu.uit.nearby.core.network.SessionEvent
+import vn.edu.uit.nearby.ui.area.BrowseAreaPickerRoute
 import vn.edu.uit.nearby.ui.area.ManageAreasRoute
 import vn.edu.uit.nearby.ui.area.VerifyAreaMode
 import vn.edu.uit.nearby.ui.area.VerifyAreaRoute
@@ -24,14 +25,13 @@ import vn.edu.uit.nearby.ui.auth.register.RegisterCompleteRoute
 import vn.edu.uit.nearby.ui.auth.register.RegisterPhoneRoute
 import vn.edu.uit.nearby.ui.auth.sanction.SanctionNoticeRoute
 import vn.edu.uit.nearby.ui.auth.splash.SplashRoute
-import vn.edu.uit.nearby.ui.home.HomeStubRoute
-import vn.edu.uit.nearby.ui.listing.RendezvousMapRoute
+import vn.edu.uit.nearby.ui.home.HomeRoute
 import vn.edu.uit.nearby.ui.listing.detail.ListingDetailRoute
 import vn.edu.uit.nearby.ui.listing.editor.ListingEditorRoute
 import vn.edu.uit.nearby.ui.listing.favorites.FavoritesRoute
 import vn.edu.uit.nearby.ui.listing.manage.MyListingsRoute
 import vn.edu.uit.nearby.ui.listing.map.MapDiscoveryRoute
-import vn.edu.uit.nearby.ui.profile.ProfileStubRoute
+import vn.edu.uit.nearby.ui.profile.ProfileRoute
 import vn.edu.uit.nearby.ui.transaction.TransactionDetailRoute
 import vn.edu.uit.nearby.ui.transaction.TransactionListRoute
 import vn.edu.uit.nearby.ui.profile.edit.EditProfileRoute
@@ -85,10 +85,10 @@ data class ResetPasswordDestination(
 data object LocationIntroDestination
 
 @Serializable
-data object HomeStubDestination
+data object HomeDestination
 
 @Serializable
-data object ProfileStubDestination
+data object ProfileDestination
 
 @Serializable
 data object EditProfileDestination
@@ -131,14 +131,14 @@ data object FavoritesDestination
 data object MapDiscoveryDestination
 
 @Serializable
+data object BrowseAreaPickerDestination
+
+@Serializable
 data class SanctionNoticeDestination(
     val reason: String? = null,
     val suspendedUntil: String? = null,
     val isBanned: Boolean = false
 )
-
-@Serializable
-data object RendezvousMapRouteDestination
 
 @Serializable
 data class ListingDetailDestination(
@@ -215,7 +215,7 @@ fun NearbyNavHost(
         composable<SplashDestination> {
             SplashRoute(
                 onNavigateHome = {
-                    navController.navigate(HomeStubDestination) {
+                    navController.navigate(HomeDestination) {
                         popUpTo<SplashDestination> { inclusive = true }
                     }
                 },
@@ -244,7 +244,7 @@ fun NearbyNavHost(
                 prefillIdentifier = args.prefillIdentifier,
                 infoMessage = args.infoMessage,
                 onNavigateHome = {
-                    navController.navigate(HomeStubDestination) {
+                    navController.navigate(HomeDestination) {
                         popUpTo(0) { inclusive = true }
                     }
                 },
@@ -267,7 +267,7 @@ fun NearbyNavHost(
                     )
                 },
                 onContinueAsGuest = {
-                    navController.navigate(HomeStubDestination) {
+                    navController.navigate(HomeDestination) {
                         popUpTo<LoginDestination> { inclusive = true }
                     }
                 }
@@ -394,17 +394,17 @@ fun NearbyNavHost(
         composable<LocationIntroDestination> {
             LocationIntroRoute(
                 onContinueToHome = {
-                    navController.navigate(HomeStubDestination) {
+                    navController.navigate(HomeDestination) {
                         popUpTo(0) { inclusive = true }
                     }
                 }
             )
         }
 
-        composable<HomeStubDestination> {
-            HomeStubRoute(
+        composable<HomeDestination> {
+            HomeRoute(
                 onOpenProfile = {
-                    navController.navigate(ProfileStubDestination)
+                    navController.navigate(ProfileDestination)
                 },
                 onOpenManageAreas = {
                     navController.navigate(ManageAreasDestination)
@@ -415,8 +415,8 @@ fun NearbyNavHost(
                 onOpenMapDiscovery = {
                     navController.navigate(MapDiscoveryDestination)
                 },
-                onOpenRendezvousMap = {
-                    navController.navigate(RendezvousMapRouteDestination)
+                onOpenAreaPicker = {
+                    navController.navigate(BrowseAreaPickerDestination) { launchSingleTop = true }
                 },
                 onOpenListing = { listingId, latitude, longitude ->
                     navController.navigate(
@@ -435,8 +435,8 @@ fun NearbyNavHost(
             )
         }
 
-        composable<ProfileStubDestination> {
-            ProfileStubRoute(
+        composable<ProfileDestination> {
+            ProfileRoute(
                 onBack = { navController.popBackStack() },
                 onLoggedOutToLogin = {
                     navController.navigate(LoginDestination()) {
@@ -457,9 +457,6 @@ fun NearbyNavHost(
                 },
                 onOpenFavorites = {
                     navController.navigate(FavoritesDestination)
-                },
-                onOpenRendezvousMap = {
-                    navController.navigate(RendezvousMapRouteDestination)
                 },
                 onOpenTransactions = {
                     navController.navigate(TransactionListDestination)
@@ -503,6 +500,10 @@ fun NearbyNavHost(
                 onBack = { navController.popBackStack() },
                 onOpenListing = { id -> navController.navigate(ListingDetailDestination(listingId = id)) }
             )
+        }
+
+        composable<BrowseAreaPickerDestination> {
+            BrowseAreaPickerRoute(onDone = { navController.popBackStack() })
         }
 
         composable<ManageAreasDestination> {
@@ -599,10 +600,6 @@ fun NearbyNavHost(
                     }
                 }
             )
-        }
-
-        composable<RendezvousMapRouteDestination> {
-            RendezvousMapRoute()
         }
 
         composable<ListingDetailDestination> { backStackEntry ->

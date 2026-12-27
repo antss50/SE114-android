@@ -18,18 +18,22 @@ import vn.edu.uit.nearby.core.common.AppResult
 import vn.edu.uit.nearby.core.common.DomainError
 import vn.edu.uit.nearby.data.repository.FakeAuthRepository
 import vn.edu.uit.nearby.data.repository.FakeListingRepository
+import vn.edu.uit.nearby.data.repository.FakeReputationRepository
 import vn.edu.uit.nearby.domain.model.MyListingsPage
+import vn.edu.uit.nearby.domain.model.NegativeFeedback
+import vn.edu.uit.nearby.domain.usecase.account.GetMyNegativeFeedbackUseCase
 import vn.edu.uit.nearby.domain.usecase.auth.FetchProfileUseCase
 import vn.edu.uit.nearby.domain.usecase.auth.LogoutUseCase
 import vn.edu.uit.nearby.domain.usecase.auth.ObserveCachedProfileUseCase
 import vn.edu.uit.nearby.domain.usecase.listing.GetMyListingsUseCase
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class ProfileStubViewModelTest {
+class ProfileViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
     private lateinit var repo: FakeAuthRepository
     private lateinit var listingRepo: FakeListingRepository
+    private val reputationRepo = FakeReputationRepository()
 
     @BeforeEach
     fun setUp() {
@@ -43,11 +47,12 @@ class ProfileStubViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun createViewModel() = ProfileStubViewModel(
+    private fun createViewModel() = ProfileViewModel(
         observeCachedProfileUseCase = ObserveCachedProfileUseCase(repo),
         fetchProfileUseCase = FetchProfileUseCase(repo),
         logoutUseCase = LogoutUseCase(repo),
-        getMyListingsUseCase = GetMyListingsUseCase(listingRepo)
+        getMyListingsUseCase = GetMyListingsUseCase(listingRepo),
+        getMyNegativeFeedbackUseCase = GetMyNegativeFeedbackUseCase(reputationRepo)
     )
 
     private fun listingCounts(vararg counts: Pair<String, Int>) =
@@ -60,6 +65,22 @@ class ProfileStubViewModelTest {
 
         assertFalse(viewModel.uiState.value.isLoading)
         assertEquals("An Nguyễn", viewModel.uiState.value.profile?.displayName)
+    }
+
+    @Test
+    fun `loads what to improve and keeps it when a later refresh fails`() = runTest(testDispatcher) {
+        val late = NegativeFeedback("LATE", "Trễ hẹn", 2)
+        reputationRepo.negativeFeedbackResult = AppResult.Success(listOf(late))
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(listOf(late), viewModel.uiState.value.negativeFeedback)
+
+        reputationRepo.negativeFeedbackResult = AppResult.Error(DomainError.Network)
+        viewModel.refreshProfile()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(listOf(late), viewModel.uiState.value.negativeFeedback)
+        assertTrue(viewModel.uiState.value.negativeFeedbackFailed)
     }
 
     @Test
@@ -99,7 +120,7 @@ class ProfileStubViewModelTest {
         assertEquals("An Nguyễn", viewModel.uiState.value.profile?.displayName)
     }
 
-    private fun cardText(viewModel: ProfileStubViewModel) =
+    private fun cardText(viewModel: ProfileViewModel) =
         viewModel.uiState.value.let { myListingsText(it.myListings, it.myListingsFailed) }
 
     @Test
@@ -113,7 +134,7 @@ class ProfileStubViewModelTest {
         viewModel.navEvents.test {
             viewModel.confirmLogout()
             testDispatcher.scheduler.advanceUntilIdle()
-            assertEquals(ProfileStubNavEvent.ToLogin, awaitItem())
+            assertEquals(ProfileNavEvent.ToLogin, awaitItem())
             assertEquals(1, repo.logoutCalledCount)
             assertFalse(viewModel.uiState.value.showLogoutDialog)
         }

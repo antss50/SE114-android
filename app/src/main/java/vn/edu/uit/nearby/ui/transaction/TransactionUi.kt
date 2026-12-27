@@ -6,7 +6,11 @@ import vn.edu.uit.nearby.core.common.TimeFormatter
 import vn.edu.uit.nearby.core.designsystem.NearbyColors
 import vn.edu.uit.nearby.domain.model.CheckInState
 import vn.edu.uit.nearby.domain.model.TransactionStatus
+import vn.edu.uit.nearby.domain.model.AppointmentStatus
+import vn.edu.uit.nearby.domain.model.TransactionDetail
 import vn.edu.uit.nearby.ui.listing.components.formatListingPrice
+import java.time.Duration
+import java.time.Instant
 
 data class StatusLabel(val text: String, val background: Color, val content: Color)
 
@@ -28,8 +32,23 @@ fun appointmentStatusLabel(status: String): String = when (status) {
     "SUPERSEDED" -> "Đã thay bằng lịch mới"
     "CANCELLED" -> "Đã hủy"
     "NO_SHOW_REPORTED" -> "Có báo vắng mặt"
+    "NO_SHOW_CONFIRMED" -> "Đã xác nhận vắng mặt"
+    "DISPUTED" -> "Đang khiếu nại vắng mặt"
+    "DONE" -> "Đã gặp"
     else -> status
 }
+
+/** Backend default of appointment.noshow_grace_minutes; the server has the final say. */
+private val NO_SHOW_GRACE: Duration = Duration.ofMinutes(30)
+
+fun canReportNoShow(detail: TransactionDetail, now: Instant): Boolean {
+    val meeting = detail.currentAppointment ?: return false
+    if (meeting.status != AppointmentStatus.CONFIRMED || detail.onHold) return false
+    val meetAt = runCatching { Instant.parse(meeting.meetAt) }.getOrNull() ?: return false
+    return !now.isBefore(meetAt.plus(NO_SHOW_GRACE))
+}
+
+const val REVIEW_PUBLICATION_RULE = "Đánh giá sẽ hiển thị khi bên kia cũng đánh giá hoặc sau 3 ngày."
 
 fun checkInStateText(state: CheckInState): String = when (state) {
     CheckInState.WAITING -> "Đang chờ: chưa đủ hai bên check-in gần điểm hẹn"
@@ -56,6 +75,14 @@ fun tagFitsStars(positive: Boolean, stars: Int): Boolean = if (positive) stars >
 fun formatVnd(price: Long): String = formatListingPrice(price, free = price <= 0L)
 
 fun formatTime(iso: String?): String = iso?.let(TimeFormatter::formatDateTime) ?: "—"
+
+fun formatReviewError(error: DomainError): String = when {
+    error is DomainError.ConcurrentModification -> "Đánh giá vừa được sửa ở máy khác. Đã tải lại, hãy sửa lại."
+    error is DomainError.Conflict && error.code == "INVALID_REVIEW_STATE" ->
+        "Đánh giá đã được công bố nên không sửa được nữa."
+    error is DomainError.NotFound && error.code == "REVIEW_NOT_FOUND" -> "Không tìm thấy đánh giá này."
+    else -> formatTransactionError(error)
+}
 
 fun formatTransactionError(error: DomainError): String = when (error) {
     DomainError.Network -> "Không kết nối được Nearby. Kiểm tra mạng rồi thử lại."
@@ -84,7 +111,10 @@ fun formatTransactionError(error: DomainError): String = when (error) {
         "LISTING_NOT_AVAILABLE" -> "Tin không còn bán (đã ẩn, đã giữ hoặc đã bán)."
         "TRANSACTION_NOT_OFFERED" -> "Đề nghị đã hết hạn hoặc đã được trả lời."
         "TX_STATE_CONFLICT", "TRANSACTION_NOT_ACCEPTED" -> "Trạng thái giao dịch không cho phép thao tác này."
-        "INVALID_APPOINTMENT_STATE" -> "Lịch hẹn đã thay đổi. Đã tải lại."
+        "INVALID_APPOINTMENT_STATE" -> "Lịch hẹn không cho phép thao tác này lúc này. Đã tải lại."
+        "SALE_DENY_WINDOW_CLOSED" -> "Đã quá 72 giờ nên không thể từ chối giao dịch này nữa."
+        "INVALID_LISTING_STATE" -> "Trạng thái tin đăng không cho phép đánh dấu đã bán."
+        "COUNTERPART_UNAVAILABLE" -> "Người mua không còn giao dịch được."
         "CONFIRMATION_RECORDED" -> "Đã có bên xác nhận giao nhận nên không thể hủy."
         else -> error.detail ?: "Thao tác bị từ chối (${error.code})."
     }

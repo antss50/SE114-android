@@ -21,6 +21,9 @@ data class RejectOfferRequest(val version: Long, val reason: String? = null)
 data class CancelTransactionRequest(val version: Long, val reasonCode: String, val note: String? = null)
 
 @Serializable
+data class MarkSoldRequest(val listingId: String, val buyerId: String? = null)
+
+@Serializable
 data class GeoPointDto(val latitude: Double, val longitude: Double)
 
 @Serializable
@@ -70,6 +73,8 @@ data class AppointmentDto(
     val place: GeoPointDto? = null,
     val note: String? = null,
     val status: String,
+    val noShowReportedBy: String? = null,
+    val contestDeadlineAt: String? = null,
     val version: Long = 0
 )
 
@@ -78,6 +83,7 @@ data class TransactionDetailDto(
     val summary: TransactionSummaryDto,
     val listPrice: Long = 0,
     val note: String? = null,
+    val saleMarkedAt: String? = null,
     val sellerConfirmedAt: String? = null,
     val buyerConfirmedAt: String? = null,
     val autoCompleteAt: String? = null,
@@ -115,6 +121,15 @@ data class SubmitReviewRequest(
 )
 
 @Serializable
+data class EditReviewRequest(
+    val stars: Int,
+    val tagCodes: List<String>,
+    val wouldTradeAgain: Boolean,
+    val comment: String? = null,
+    val version: Long
+)
+
+@Serializable
 data class MyReviewDto(
     val id: String,
     val stars: Int,
@@ -122,7 +137,8 @@ data class MyReviewDto(
     val wouldTradeAgain: Boolean = true,
     val comment: String? = null,
     val status: String,
-    val publishedAt: String? = null
+    val publishedAt: String? = null,
+    val version: Long = 0
 )
 
 @Serializable

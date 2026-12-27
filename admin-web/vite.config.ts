@@ -23,6 +23,8 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     css: false,
     restoreMocks: true,
+    // Above asyncUtilTimeout (src/test/setup.ts), so a missing element fails with its own message.
+    testTimeout: 20_000,
     env: { VITE_API_BASE_URL: 'http://api.test', VITE_APP_ENV: 'LOCAL' },
   },
 });

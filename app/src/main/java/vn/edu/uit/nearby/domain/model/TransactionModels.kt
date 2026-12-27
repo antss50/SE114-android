@@ -18,6 +18,8 @@ object TransactionAction {
     const val WITHDRAW = "WITHDRAW"
     const val CONFIRM_HANDOVER = "CONFIRM_HANDOVER"
     const val CONFIRM_RECEIPT = "CONFIRM_RECEIPT"
+    const val MARK_SOLD = "MARK_SOLD"
+    const val DENY_SALE = "DENY_SALE"
     const val CANCEL = "CANCEL"
     const val PROPOSE_APPOINTMENT = "PROPOSE_APPOINTMENT"
 }
@@ -48,6 +50,14 @@ data class TransactionPage(
 
 data class MeetingPoint(val latitude: Double, val longitude: Double)
 
+object AppointmentStatus {
+    const val PROPOSED = "PROPOSED"
+    const val CONFIRMED = "CONFIRMED"
+    const val NO_SHOW_REPORTED = "NO_SHOW_REPORTED"
+    const val NO_SHOW_CONFIRMED = "NO_SHOW_CONFIRMED"
+    const val DISPUTED = "DISPUTED"
+}
+
 data class Appointment(
     val id: String,
     val proposedBy: String,
@@ -55,15 +65,23 @@ data class Appointment(
     val placeName: String,
     val place: MeetingPoint?,
     val note: String?,
-    val status: String
+    val status: String,
+    val noShowReportedBy: String? = null,
+    val contestDeadlineAt: String? = null
 ) {
-    val isLive: Boolean get() = status == "PROPOSED" || status == "CONFIRMED"
+    val isLive: Boolean get() = status == AppointmentStatus.PROPOSED || status == AppointmentStatus.CONFIRMED
+
+    val hasNoShowReport: Boolean
+        get() = status == AppointmentStatus.NO_SHOW_REPORTED ||
+            status == AppointmentStatus.NO_SHOW_CONFIRMED ||
+            status == AppointmentStatus.DISPUTED
 }
 
 data class TransactionDetail(
     val summary: TransactionSummary,
     val listPrice: Long,
     val note: String?,
+    val saleMarkedAt: String? = null,
     val sellerConfirmedAt: String?,
     val buyerConfirmedAt: String?,
     val autoCompleteAt: String?,
@@ -76,6 +94,9 @@ data class TransactionDetail(
 ) {
     /** The newest live appointment (the API lists them newest first). */
     val currentAppointment: Appointment? get() = appointments.firstOrNull { it.isLive }
+
+    /** The newest meeting when somebody was reported absent from it and no new one was proposed since. */
+    val noShowAppointment: Appointment? get() = appointments.firstOrNull()?.takeIf { it.hasNoShowReport }
 }
 
 /** Aggregate check-in state of both parties for one appointment. */
@@ -106,13 +127,23 @@ data class ReviewSummary(
     val status: String?
 )
 
+/** The caller's own review. It can be edited with [version] while it is pending. */
+data class MyReview(
+    val id: String,
+    val version: Long,
+    val wouldTradeAgain: Boolean,
+    val content: ReviewSummary
+) {
+    val isPending: Boolean get() = content.status == "PENDING"
+}
+
 data class ReviewContext(
     val transactionStatus: String,
     val myRole: TradeRole,
     val partnerName: String?,
     val daysLeft: Int,
     val canReview: Boolean,
-    val myReview: ReviewSummary?,
+    val myReview: MyReview?,
     val partnerReview: ReviewSummary?
 )
 
