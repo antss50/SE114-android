@@ -37,8 +37,11 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import vn.edu.uit.nearby.BuildConfig
 import vn.edu.uit.nearby.core.designsystem.BannerTone
@@ -102,6 +106,14 @@ fun MapDiscoveryScreen(
     val mapView = remember {
         MapLibre.getInstance(context)
         MapView(context).apply { onCreate(null) }
+    }
+
+    var styledMap by remember { mutableStateOf<MapLibreMap?>(null) }
+    LaunchedEffect(styledMap, state.center) {
+        styledMap?.cameraPosition = CameraPosition.Builder()
+            .target(LatLng(state.center.latitude, state.center.longitude))
+            .zoom(state.zoom.toDouble())
+            .build()
     }
 
     DisposableEffect(lifecycleOwner, mapView) {
@@ -163,12 +175,7 @@ fun MapDiscoveryScreen(
                 AndroidView(
                     factory = {
                         mapView.getMapAsync { map ->
-                            map.setStyle(BuildConfig.MAP_STYLE_URL) {
-                                map.cameraPosition = CameraPosition.Builder()
-                                    .target(LatLng(state.center.latitude, state.center.longitude))
-                                    .zoom(state.zoom.toDouble())
-                                    .build()
-                            }
+                            map.setStyle(BuildConfig.MAP_STYLE_URL) { styledMap = map }
                             map.addOnCameraIdleListener {
                                 val region = map.projection.visibleRegion.latLngBounds
                                 onViewportChanged(

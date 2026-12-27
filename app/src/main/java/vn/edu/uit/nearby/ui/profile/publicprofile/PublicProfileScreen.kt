@@ -86,6 +86,7 @@ fun PublicProfileRoute(
         onBack = onBack,
         onOpenListing = onOpenListing,
         onLoadMoreListings = viewModel::loadMoreListings,
+        onLoadMoreReviews = viewModel::loadMoreReviews,
         onRequestBlock = viewModel::requestBlockConfirm,
         onDismissBlock = viewModel::dismissBlockConfirm,
         onConfirmBlock = viewModel::confirmBlock,
@@ -100,6 +101,7 @@ fun PublicProfileScreen(
     onBack: () -> Unit,
     onOpenListing: (String) -> Unit,
     onLoadMoreListings: () -> Unit,
+    onLoadMoreReviews: () -> Unit,
     onRequestBlock: () -> Unit,
     onDismissBlock: () -> Unit,
     onConfirmBlock: () -> Unit,
@@ -190,6 +192,15 @@ fun PublicProfileScreen(
                         PublicSellerHeaderCard(seller = seller)
                     }
                     if (!seller.deleted && !state.isBlocked) {
+                        item(key = "reviews", span = { GridItemSpan(maxLineSpan) }) {
+                            PublicReviewsSection(
+                                reviews = state.reviews,
+                                loading = state.isLoadingReviews,
+                                failed = state.reviewsFailed,
+                                hasMore = state.nextReviewsCursor != null,
+                                onLoadMore = onLoadMoreReviews
+                            )
+                        }
                         item(key = "listings_title", span = { GridItemSpan(maxLineSpan) }) {
                             Text(
                                 text = "Tin đang đăng (${state.listings.size})",

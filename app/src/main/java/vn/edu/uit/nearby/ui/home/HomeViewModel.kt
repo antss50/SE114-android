@@ -8,11 +8,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import vn.edu.uit.nearby.core.common.AppResult
 import vn.edu.uit.nearby.core.storage.TokenStorage
 import vn.edu.uit.nearby.domain.model.Coordinates
+import vn.edu.uit.nearby.domain.model.DEFAULT_BROWSE_COORDINATES
 import vn.edu.uit.nearby.domain.model.ListingCard
 import vn.edu.uit.nearby.domain.model.ListingCategory
 import vn.edu.uit.nearby.domain.model.ListingCondition
@@ -20,6 +23,7 @@ import vn.edu.uit.nearby.domain.model.SearchSortOption
 import vn.edu.uit.nearby.domain.model.UserProfile
 import vn.edu.uit.nearby.domain.repository.ListingRepository
 import vn.edu.uit.nearby.domain.usecase.GetCurrentLocationUseCase
+import vn.edu.uit.nearby.domain.usecase.ObserveBrowseLocationUseCase
 import vn.edu.uit.nearby.domain.usecase.auth.FetchProfileUseCase
 import vn.edu.uit.nearby.domain.usecase.auth.ObserveCachedProfileUseCase
 import vn.edu.uit.nearby.ui.listing.components.formatListingError
@@ -62,7 +66,10 @@ data class FeedQuery(
             radiusKm > 4
 }
 
-data class HomeStubUiState(
+/** Where the feed is centred, in order of priority. */
+enum class FeedLocationSource { ACTIVE_AREA, CHOSEN, GPS, DEFAULT }
+
+data class HomeUiState(
     val profile: UserProfile? = null,
     val isGuest: Boolean = false,
     val query: FeedQuery = FeedQuery(),
@@ -72,20 +79,23 @@ data class HomeStubUiState(
     val isLoading: Boolean = true,
     val isLoadingMore: Boolean = false,
     val errorMessage: String? = null,
-    val usingActiveArea: Boolean = false,
+    val locationSource: FeedLocationSource? = null,
     val resolvedLatitude: Double? = null,
     val resolvedLongitude: Double? = null,
     val radiusMeters: Int? = null,
     val radiusAdjusted: Boolean = false,
     val suggestWiderRadius: Boolean = false
-)
+) {
+    val usingActiveArea: Boolean get() = locationSource == FeedLocationSource.ACTIVE_AREA
+}
 
 @HiltViewModel
-class HomeStubViewModel @Inject constructor(
+class HomeViewModel @Inject constructor(
     observeCachedProfileUseCase: ObserveCachedProfileUseCase,
     private val fetchProfileUseCase: FetchProfileUseCase,
     private val listingRepository: ListingRepository,
     private val getCurrentLocationUseCase: GetCurrentLocationUseCase,
+    private val observeBrowseLocationUseCase: ObserveBrowseLocationUseCase,
     private val tokenStorage: TokenStorage
 ) : ViewModel() {
 
@@ -93,12 +103,12 @@ class HomeStubViewModel @Inject constructor(
     private val cachedProfileFlow = observeCachedProfileUseCase()
 
     private val _uiState = MutableStateFlow(
-        HomeStubUiState(
+        HomeUiState(
             profile = if (isGuestSession) null else cachedProfileFlow.value,
             isGuest = isGuestSession
         )
     )
-    val uiState: StateFlow<HomeStubUiState> = _uiState.asStateFlow()
+    val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     private var feedRequest: Job? = null
     private var cachedGpsLocation: Coordinates? = null
@@ -118,6 +128,14 @@ class HomeStubViewModel @Inject constructor(
                 fetchProfileUseCase()
             }
             loadFeed(filters = _uiState.value.query, cursor = null, delayMillis = 0L)
+        }
+
+        viewModelScope.launch {
+            // The first value is the one the initial load above already uses.
+            observeBrowseLocationUseCase().drop(1).collect {
+                gpsResolved = false
+                refresh()
+            }
         }
     }
 
@@ -165,8 +183,7 @@ class HomeStubViewModel @Inject constructor(
                 delay(delayMillis)
             }
 
-            val coords = resolveRequestCoordinates()
-            val usingActiveArea = coords == null
+            val (source, coords) = resolveFeedLocation()
             val keyword = filters.text.trim().ifEmpty { null }
 
             val result = if (!filters.requiresSearchEndpoint) {
@@ -213,7 +230,7 @@ class HomeStubViewModel @Inject constructor(
                             isLoading = false,
                             isLoadingMore = false,
                             errorMessage = null,
-                            usingActiveArea = usingActiveArea,
+                            locationSource = source,
                             resolvedLatitude = coords?.latitude,
                             resolvedLongitude = coords?.longitude,
                             radiusMeters = page.radiusMeters,
@@ -231,7 +248,7 @@ class HomeStubViewModel @Inject constructor(
                             isLoading = false,
                             isLoadingMore = false,
                             errorMessage = formatListingError(result.error),
-                            usingActiveArea = usingActiveArea,
+                            locationSource = source,
                             resolvedLatitude = coords?.latitude,
                             resolvedLongitude = coords?.longitude
                         )
@@ -251,27 +268,24 @@ class HomeStubViewModel @Inject constructor(
     }
 
     /**
-     * Option A:
-     * - Authenticated user with an active area -> return null so backend uses active area.
-     * - Otherwise (guest or no active area) -> try GPS via GetCurrentLocationUseCase, fallback to UIT coordinates.
+     * With an active area the coordinates are null and the backend uses that area. Otherwise the area
+     * picked on the map wins over GPS, because the user chose it on purpose; UIT is the last resort.
      */
-    private suspend fun resolveRequestCoordinates(): Coordinates? {
+    private suspend fun resolveFeedLocation(): Pair<FeedLocationSource, Coordinates?> {
         val currentProfile = _uiState.value.profile
         val hasActiveArea = !isGuestSession && currentProfile?.areas?.any { it.active } == true
-        if (hasActiveArea) {
-            return null
-        }
+        if (hasActiveArea) return FeedLocationSource.ACTIVE_AREA to null
+        observeBrowseLocationUseCase().first()?.let { return FeedLocationSource.CHOSEN to it }
 
         if (!gpsResolved) {
             cachedGpsLocation = runCatching { getCurrentLocationUseCase() }.getOrNull()
             gpsResolved = true
         }
-        return cachedGpsLocation ?: Coordinates(DEFAULT_LATITUDE, DEFAULT_LONGITUDE)
+        return cachedGpsLocation?.let { FeedLocationSource.GPS to it }
+            ?: (FeedLocationSource.DEFAULT to DEFAULT_BROWSE_COORDINATES)
     }
 
     companion object {
-        const val DEFAULT_LATITUDE = 10.8700
-        const val DEFAULT_LONGITUDE = 106.8000
         private const val SEARCH_DEBOUNCE_MS = 300L
     }
 }

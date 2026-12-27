@@ -10,9 +10,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import vn.edu.uit.nearby.core.common.AppResult
 import vn.edu.uit.nearby.domain.model.ListingCard
+import vn.edu.uit.nearby.domain.model.PublicReview
 import vn.edu.uit.nearby.domain.model.PublicSeller
 import vn.edu.uit.nearby.domain.repository.ListingRepository
 import vn.edu.uit.nearby.domain.usecase.account.BlockUserUseCase
+import vn.edu.uit.nearby.domain.usecase.account.GetUserReviewsUseCase
 import vn.edu.uit.nearby.domain.usecase.auth.ObserveCachedProfileUseCase
 import vn.edu.uit.nearby.ui.auth.common.AuthErrorFormatter
 import javax.inject.Inject
@@ -26,6 +28,10 @@ data class PublicProfileUiState(
     val nextCursor: String? = null,
     val hasMoreListings: Boolean = false,
     val isLoadingListings: Boolean = false,
+    val reviews: List<PublicReview> = emptyList(),
+    val nextReviewsCursor: String? = null,
+    val isLoadingReviews: Boolean = false,
+    val reviewsFailed: Boolean = false,
     val showBlockConfirm: Boolean = false,
     val isBlocking: Boolean = false,
     val isBlocked: Boolean = false,
@@ -37,7 +43,8 @@ data class PublicProfileUiState(
 class PublicProfileViewModel @Inject constructor(
     private val observeCachedProfileUseCase: ObserveCachedProfileUseCase,
     private val listingRepository: ListingRepository,
-    private val blockUserUseCase: BlockUserUseCase
+    private val blockUserUseCase: BlockUserUseCase,
+    private val getUserReviewsUseCase: GetUserReviewsUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PublicProfileUiState())
@@ -69,6 +76,7 @@ class PublicProfileViewModel @Inject constructor(
                         )
                     }
                     if (!profileResult.data.deleted) {
+                        launch { loadReviews(userId = userId, cursor = null) }
                         loadListings(userId = userId, cursor = null)
                     }
                 }
@@ -90,6 +98,15 @@ class PublicProfileViewModel @Inject constructor(
         if (state.isLoadingListings || !state.hasMoreListings) return
         viewModelScope.launch {
             loadListings(userId = state.userId, cursor = cursor)
+        }
+    }
+
+    /** Loads the next page, or tries again after a failed load. */
+    fun loadMoreReviews() {
+        val state = _uiState.value
+        if (state.isLoadingReviews || (state.nextReviewsCursor == null && !state.reviewsFailed)) return
+        viewModelScope.launch {
+            loadReviews(userId = state.userId, cursor = state.nextReviewsCursor)
         }
     }
 
@@ -128,6 +145,21 @@ class PublicProfileViewModel @Inject constructor(
                     }
                 }
             }
+        }
+    }
+
+    private suspend fun loadReviews(userId: String, cursor: String?) {
+        _uiState.update { it.copy(isLoadingReviews = true, reviewsFailed = false) }
+        when (val result = getUserReviewsUseCase(userId, cursor)) {
+            is AppResult.Success -> _uiState.update { state ->
+                val previous = if (cursor == null) emptyList() else state.reviews
+                state.copy(
+                    reviews = (previous + result.data.items).distinctBy(PublicReview::id),
+                    nextReviewsCursor = result.data.nextCursor,
+                    isLoadingReviews = false
+                )
+            }
+            is AppResult.Error -> _uiState.update { it.copy(isLoadingReviews = false, reviewsFailed = true) }
         }
     }
 

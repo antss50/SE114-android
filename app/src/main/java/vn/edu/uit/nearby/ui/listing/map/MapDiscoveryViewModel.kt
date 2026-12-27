@@ -8,21 +8,24 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import vn.edu.uit.nearby.core.common.AppResult
 import vn.edu.uit.nearby.domain.model.Coordinates
+import vn.edu.uit.nearby.domain.model.DEFAULT_BROWSE_COORDINATES
 import vn.edu.uit.nearby.domain.model.ListingCategory
 import vn.edu.uit.nearby.domain.model.MapListingCluster
 import vn.edu.uit.nearby.domain.model.MapListingPoint
 import vn.edu.uit.nearby.domain.usecase.GetCurrentLocationUseCase
+import vn.edu.uit.nearby.domain.usecase.ObserveBrowseLocationUseCase
 import vn.edu.uit.nearby.domain.usecase.listing.GetCategoriesUseCase
 import vn.edu.uit.nearby.domain.usecase.listing.GetMapListingsUseCase
 import vn.edu.uit.nearby.ui.auth.common.AuthErrorFormatter
 import javax.inject.Inject
 
 data class MapDiscoveryUiState(
-    val center: Coordinates = Coordinates(10.8700, 106.8031),
+    val center: Coordinates = DEFAULT_BROWSE_COORDINATES,
     val zoom: Int = 14,
     val categories: List<ListingCategory> = emptyList(),
     val selectedCategoryId: Int? = null,
@@ -37,7 +40,8 @@ data class MapDiscoveryUiState(
 class MapDiscoveryViewModel @Inject constructor(
     private val getMapListingsUseCase: GetMapListingsUseCase,
     private val getCategoriesUseCase: GetCategoriesUseCase,
-    private val getCurrentLocationUseCase: GetCurrentLocationUseCase
+    private val getCurrentLocationUseCase: GetCurrentLocationUseCase,
+    private val observeBrowseLocationUseCase: ObserveBrowseLocationUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MapDiscoveryUiState())
@@ -57,8 +61,9 @@ class MapDiscoveryViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             val categories = (getCategoriesUseCase() as? AppResult.Success)?.data.orEmpty()
-            val gps = runCatching { getCurrentLocationUseCase() }.getOrNull()
-            val center = gps ?: _uiState.value.center
+            val center = observeBrowseLocationUseCase().first()
+                ?: runCatching { getCurrentLocationUseCase() }.getOrNull()
+                ?: _uiState.value.center
             _uiState.update { it.copy(categories = categories, center = center) }
             val defaultBounds = ViewportBounds(
                 south = center.latitude - 0.03,

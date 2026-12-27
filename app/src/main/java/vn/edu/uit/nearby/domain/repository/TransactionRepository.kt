@@ -21,6 +21,10 @@ interface TransactionRepository {
     suspend fun confirmHandover(id: String, version: Long): AppResult<TransactionDetail>
     suspend fun confirmReceipt(id: String, version: Long): AppResult<TransactionDetail>
     suspend fun cancel(id: String, version: Long, reasonCode: String): AppResult<TransactionDetail>
+
+    /** Marks the listing sold to the buyer of this accepted transaction, who may deny it for 72 hours. */
+    suspend fun markSold(listingId: String, buyerId: String): AppResult<TransactionDetail>
+    suspend fun denySale(id: String, version: Long): AppResult<TransactionDetail>
     suspend fun proposeAppointment(
         id: String,
         meetAtIso: String,
@@ -30,6 +34,8 @@ interface TransactionRepository {
     ): AppResult<Unit>
     suspend fun confirmAppointment(appointmentId: String): AppResult<Unit>
     suspend fun declineAppointment(appointmentId: String): AppResult<Unit>
+    suspend fun cancelAppointment(appointmentId: String): AppResult<Unit>
+    suspend fun reportNoShow(appointmentId: String): AppResult<Unit>
 
     /** Asks a nonce, then sends the fix with it. Returns the time the server recorded. */
     suspend fun checkIn(appointmentId: String, fix: CheckInFix): AppResult<String>
@@ -37,4 +43,5 @@ interface TransactionRepository {
     suspend fun reviewTags(): AppResult<List<ReviewTag>>
     suspend fun reviewContext(transactionId: String): AppResult<ReviewContext>
     suspend fun submitReview(transactionId: String, input: ReviewInput): AppResult<Unit>
+    suspend fun editReview(reviewId: String, version: Long, input: ReviewInput): AppResult<Unit>
 }

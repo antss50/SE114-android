@@ -16,9 +16,9 @@ import vn.edu.uit.nearby.core.network.AuthInterceptor
 import vn.edu.uit.nearby.core.network.TokenAuthenticator
 import vn.edu.uit.nearby.core.realtime.StompClientManager
 import vn.edu.uit.nearby.data.remote.api.AreaApiService
+import vn.edu.uit.nearby.data.remote.api.ReputationApiService
 import vn.edu.uit.nearby.data.remote.api.TransactionApiService
 import vn.edu.uit.nearby.data.remote.api.AuthApiService
-import vn.edu.uit.nearby.data.remote.api.BackendApiService
 import vn.edu.uit.nearby.data.remote.api.ListingApiService
 import vn.edu.uit.nearby.data.remote.api.UserApiService
 import java.util.concurrent.TimeUnit
@@ -133,11 +133,6 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideBackendApiService(retrofit: Retrofit): BackendApiService =
-        retrofit.create(BackendApiService::class.java)
-
-    @Provides
-    @Singleton
     fun provideListingApiService(retrofit: Retrofit): ListingApiService =
         retrofit.create(ListingApiService::class.java)
 
@@ -150,6 +145,11 @@ object NetworkModule {
     @Singleton
     fun provideTransactionApiService(retrofit: Retrofit): TransactionApiService =
         retrofit.create(TransactionApiService::class.java)
+
+    @Provides
+    @Singleton
+    fun provideReputationApiService(retrofit: Retrofit): ReputationApiService =
+        retrofit.create(ReputationApiService::class.java)
 
     @Provides
     @Singleton

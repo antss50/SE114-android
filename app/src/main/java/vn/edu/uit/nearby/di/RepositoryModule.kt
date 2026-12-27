@@ -13,14 +13,18 @@ import vn.edu.uit.nearby.core.storage.TokenStore
 import vn.edu.uit.nearby.data.repository.AreaRepositoryImpl
 import vn.edu.uit.nearby.data.repository.TransactionRepositoryImpl
 import vn.edu.uit.nearby.data.repository.AuthRepositoryImpl
+import vn.edu.uit.nearby.data.repository.BrowseLocationRepositoryImpl
 import vn.edu.uit.nearby.data.repository.ListingRepositoryImpl
 import vn.edu.uit.nearby.data.repository.LocationRepositoryImpl
+import vn.edu.uit.nearby.data.repository.ReputationRepositoryImpl
 import vn.edu.uit.nearby.data.repository.UserAccountRepositoryImpl
 import vn.edu.uit.nearby.domain.repository.AreaRepository
 import vn.edu.uit.nearby.domain.repository.TransactionRepository
 import vn.edu.uit.nearby.domain.repository.AuthRepository
+import vn.edu.uit.nearby.domain.repository.BrowseLocationRepository
 import vn.edu.uit.nearby.domain.repository.ListingRepository
 import vn.edu.uit.nearby.domain.repository.LocationRepository
+import vn.edu.uit.nearby.domain.repository.ReputationRepository
 import vn.edu.uit.nearby.domain.repository.UserAccountRepository
 import vn.edu.uit.nearby.fcm.FcmTokenProvider
 import vn.edu.uit.nearby.fcm.FirebaseFcmTokenProvider
@@ -83,6 +87,18 @@ abstract class RepositoryModule {
     abstract fun bindTransactionRepository(
         impl: TransactionRepositoryImpl
     ): TransactionRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindReputationRepository(
+        impl: ReputationRepositoryImpl
+    ): ReputationRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindBrowseLocationRepository(
+        impl: BrowseLocationRepositoryImpl
+    ): BrowseLocationRepository
 
     @Binds
     @Singleton
