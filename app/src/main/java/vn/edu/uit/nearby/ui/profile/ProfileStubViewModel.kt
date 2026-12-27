@@ -16,11 +16,27 @@ import vn.edu.uit.nearby.domain.model.UserProfile
 import vn.edu.uit.nearby.domain.usecase.auth.FetchProfileUseCase
 import vn.edu.uit.nearby.domain.usecase.auth.LogoutUseCase
 import vn.edu.uit.nearby.domain.usecase.auth.ObserveCachedProfileUseCase
+import vn.edu.uit.nearby.domain.usecase.listing.GetMyListingsUseCase
 import vn.edu.uit.nearby.ui.auth.common.AuthErrorFormatter
+import vn.edu.uit.nearby.ui.listing.manage.MyListingsTab
 import javax.inject.Inject
+
+/** How many listings the user has under each tab of the "Tin đăng của tôi" screen. */
+data class MyListingsSummary(val countsByTab: Map<MyListingsTab, Int>) {
+    val total: Int get() = countsByTab.values.sum()
+
+    companion object {
+        fun from(countsByStatus: Map<String, Int>) = MyListingsSummary(
+            MyListingsTab.entries.associateWith { tab -> tab.statuses.sumOf { countsByStatus[it] ?: 0 } }
+        )
+    }
+}
 
 data class ProfileStubUiState(
     val profile: UserProfile? = null,
+    /** Null until the first successful load. */
+    val myListings: MyListingsSummary? = null,
+    val myListingsFailed: Boolean = false,
     val isLoading: Boolean = false,
     val isLoggingOut: Boolean = false,
     val showLogoutDialog: Boolean = false,
@@ -35,7 +51,8 @@ sealed interface ProfileStubNavEvent {
 class ProfileStubViewModel @Inject constructor(
     private val observeCachedProfileUseCase: ObserveCachedProfileUseCase,
     private val fetchProfileUseCase: FetchProfileUseCase,
-    private val logoutUseCase: LogoutUseCase
+    private val logoutUseCase: LogoutUseCase,
+    private val getMyListingsUseCase: GetMyListingsUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -56,6 +73,7 @@ class ProfileStubViewModel @Inject constructor(
     }
 
     fun refreshProfile() {
+        refreshMyListings()
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             when (val result = fetchProfileUseCase()) {
@@ -76,6 +94,21 @@ class ProfileStubViewModel @Inject constructor(
                         )
                     }
                 }
+            }
+        }
+    }
+
+    /** The counts cover every status whatever the page holds, so one item is enough. */
+    private fun refreshMyListings() {
+        viewModelScope.launch {
+            when (val result = getMyListingsUseCase(limit = 1)) {
+                is AppResult.Success -> _uiState.update {
+                    it.copy(
+                        myListings = MyListingsSummary.from(result.data.countsByStatus),
+                        myListingsFailed = false
+                    )
+                }
+                is AppResult.Error -> _uiState.update { it.copy(myListingsFailed = true) }
             }
         }
     }
