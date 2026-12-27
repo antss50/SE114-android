@@ -19,6 +19,7 @@ import vn.edu.uit.nearby.data.realtime.ChatConnection
 import vn.edu.uit.nearby.data.realtime.ChatOutboxImpl
 import vn.edu.uit.nearby.data.repository.BrowseLocationRepositoryImpl
 import vn.edu.uit.nearby.data.repository.ChatRepositoryImpl
+import vn.edu.uit.nearby.data.repository.ModerationRepositoryImpl
 import vn.edu.uit.nearby.data.repository.NotificationRepositoryImpl
 import vn.edu.uit.nearby.data.repository.ListingRepositoryImpl
 import vn.edu.uit.nearby.data.repository.LocationRepositoryImpl
@@ -31,6 +32,7 @@ import vn.edu.uit.nearby.domain.repository.BrowseLocationRepository
 import vn.edu.uit.nearby.domain.repository.ChatOutbox
 import vn.edu.uit.nearby.domain.repository.ChatRealtime
 import vn.edu.uit.nearby.domain.repository.ChatRepository
+import vn.edu.uit.nearby.domain.repository.ModerationRepository
 import vn.edu.uit.nearby.domain.repository.NotificationRepository
 import vn.edu.uit.nearby.domain.repository.ListingRepository
 import vn.edu.uit.nearby.domain.repository.LocationRepository
@@ -109,6 +111,12 @@ abstract class RepositoryModule {
     abstract fun bindBrowseLocationRepository(
         impl: BrowseLocationRepositoryImpl
     ): BrowseLocationRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindModerationRepository(
+        impl: ModerationRepositoryImpl
+    ): ModerationRepository
 
     @Binds
     @Singleton

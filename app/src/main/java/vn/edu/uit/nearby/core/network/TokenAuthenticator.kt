@@ -21,6 +21,8 @@ class TokenAuthenticator @Inject constructor(
             return null
         }
 
+        if (response.request.tag(AppealToken::class.java) != null) return null
+
         if (response.request.header(RETRY_HEADER) != null || responseCount(response) >= 2) {
             return null
         }

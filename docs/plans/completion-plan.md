@@ -35,8 +35,8 @@ Cỡ việc: S (một phiên nhỏ), M (một nhánh/PR), L (nên tách nhiều 
 | A27, A28 Khu vực | Xong | |
 | A29, A30 Thông báo, cài đặt thông báo | **Chưa có** | Toàn bộ. FCM token không được gửi lên backend |
 | A31–A33 Hồ sơ, cài đặt | Gần xong | "Điều cần cải thiện" (`GET /users/me/reputation`) |
-| A34, A35 Báo cáo, khiếu nại | **Chưa có** | Toàn bộ |
-| A36 Thông báo xử phạt | Một phần | Nút khiếu nại chỉ hiện dòng "sẽ khả dụng sau"; `appealToken` đã đọc nhưng chưa dùng |
+| A34, A35 Báo cáo, khiếu nại | Có (giai đoạn 3) | Chưa thử với backend thật |
+| A36 Thông báo xử phạt | Có (giai đoạn 3) | Chưa thử với backend thật |
 
 ### Phạm vi đã đăng ký
 
@@ -97,7 +97,7 @@ Vì vậy thanh toán xếp cuối, dù backend đã có sẵn.
 
 - 1.1: thứ tự ưu tiên là khu vực đã xác minh, khu vực tự chọn, GPS, rồi mặc định quanh UIT. Lựa chọn chỉ lưu trên máy, làm tròn khoảng 100 m.
 - 1.2: D1 đã chốt nên không còn việc code. Đã soạn đoạn mô tả trong [report-check-in.md](report-check-in.md), chưa đưa vào báo cáo.
-- 1.5: bên bị báo vắng mặt thấy hạn khiếu nại, nhưng nút khiếu nại chờ giai đoạn 3.
+- 1.5: bên bị báo vắng mặt thấy hạn khiếu nại; nút khiếu nại đã có từ giai đoạn 3.
 - 1.6: đã có đánh dấu đã bán và từ chối bán trong màn chi tiết giao dịch. Giữ chỗ, và đánh dấu đã bán khi chưa có giao dịch, đã làm cùng giai đoạn 2 trong menu của màn chat.
 
 ### Giai đoạn 2: Chat và thông báo
@@ -122,7 +122,7 @@ Vì vậy thanh toán xếp cuối, dù backend đã có sẵn.
 - 2.3: socket đóng khi app xuống nền, vì backend không gửi push cho người đang kết nối. Khi mất socket mà màn chat đang mở, app tải lại tin mỗi 10 giây.
 - 2.3: `WS_STOMP_URL` của bản debug lấy theo `API_BASE_URL`. Bản release vẫn trỏ `api.example.com`, cần đặt địa chỉ thật ở giai đoạn 5.
 - 2.5: bốn mục Khám phá, Trò chuyện, Thông báo, Hồ sơ. Đăng tin vẫn là nút nổi ở Khám phá.
-- 2.7: cần `google-services.json` ở app và `FCM_CREDENTIALS` ở backend thì push mới chạy. Link `app://disputes/{id}` mở mục Thông báo cho tới khi có giai đoạn 3.
+- 2.7: cần `google-services.json` ở app và `FCM_CREDENTIALS` ở backend thì push mới chạy. Link `app://disputes/{id}` mở chi tiết khiếu nại từ giai đoạn 3.
 
 ### Giai đoạn 3: Báo cáo, khiếu nại, kháng nghị
 
@@ -136,6 +136,13 @@ Admin web đã có màn xử lý, nhưng app chưa có chỗ tạo dữ liệu. 
 | 3.4 | A36 Kháng nghị bằng `appealToken`; xem cảnh cáo | FM3 | S |
 
 **Xong khi:** báo cáo từ app hiện ở admin web, xử lý xong thì app nhận kết quả. Tương tự với khiếu nại và kháng nghị.
+
+**Trạng thái (27/12/2026):** đã viết xong phần app của 3.1–3.4, có unit test. Chưa kiểm tra tiêu chí "Xong khi": chưa chạy với backend và admin web thật, chưa thử trên máy.
+
+- 3.2: báo cáo từ chi tiết tin, hồ sơ công khai, từng đánh giá, và nhấn giữ tin nhắn của người kia. "Báo cáo của tôi" ở Hồ sơ chỉ hiện trạng thái, vì API không trả biện pháp xử lý.
+- 3.3: khiếu nại từ chi tiết giao dịch, nút "Tôi không vắng mặt", và "Đánh giá về tôi" ở Hồ sơ. Backend nhận `reasonCode` tự do, nên danh sách mã lý do do app đặt trong `ModerationUi.kt`; admin web hiện nguyên mã.
+- 3.3: khiếu nại loại `PAYMENT` chưa có chỗ tạo, chờ quyết định D2. App vẫn hiển thị được loại này.
+- 3.4: `appealToken` chỉ giữ trong bộ nhớ và chỉ gắn vào hai API xử phạt. Mở lại app hoặc hết 30 phút thì phải đăng nhập lại để lấy token mới.
 
 ### Giai đoạn 4: Thanh toán (tùy chọn, theo D2)
 

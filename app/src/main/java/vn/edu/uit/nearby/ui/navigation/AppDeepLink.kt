@@ -15,6 +15,7 @@ internal fun destinationFor(deepLink: String?): Any? {
         "transactions" -> TransactionDetailDestination(id).takeIf { isId(id) }
         "listings" -> ListingDetailDestination(id).takeIf { isId(id) }
         "users" -> PublicProfileDestination(id).takeIf { isId(id) }
+        "disputes" -> DisputeDetailDestination(id).takeIf { isId(id) }
         else -> null
     }
 }

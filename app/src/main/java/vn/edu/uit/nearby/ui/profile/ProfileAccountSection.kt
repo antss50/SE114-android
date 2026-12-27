@@ -14,9 +14,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Balance
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +40,10 @@ internal fun AccountSection(
     onSettingsClick: () -> Unit,
     onTransactionHistoryClick: () -> Unit,
     onSavedItemsClick: () -> Unit,
+    onReviewsAboutMeClick: () -> Unit,
+    onReportsClick: () -> Unit,
+    onDisputesClick: () -> Unit,
+    onSanctionsClick: () -> Unit,
     onLogoutClick: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -85,6 +93,54 @@ internal fun AccountSection(
                     title = "Tin đã lưu",
                     subtitle = "Danh sách món đồ bạn đã đánh dấu",
                     onClick = onSavedItemsClick
+                )
+                HorizontalDivider(
+                    color = NearbyColors.SurfaceContainer,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+                AccountMenuRow(
+                    icon = Icons.Outlined.StarBorder,
+                    iconBg = NearbyColors.SurfaceLow,
+                    iconTint = NearbyColors.DeepPine,
+                    title = "Đánh giá về tôi",
+                    subtitle = "Xem và khiếu nại đánh giá chưa đúng",
+                    onClick = onReviewsAboutMeClick
+                )
+                HorizontalDivider(
+                    color = NearbyColors.SurfaceContainer,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+                AccountMenuRow(
+                    icon = Icons.Outlined.Flag,
+                    iconBg = NearbyColors.SurfaceLow,
+                    iconTint = NearbyColors.DeepPine,
+                    title = "Báo cáo của tôi",
+                    subtitle = "Trạng thái các báo cáo bạn đã gửi",
+                    onClick = onReportsClick
+                )
+                HorizontalDivider(
+                    color = NearbyColors.SurfaceContainer,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+                AccountMenuRow(
+                    icon = Icons.Outlined.Balance,
+                    iconBg = NearbyColors.SurfaceLow,
+                    iconTint = NearbyColors.DeepPine,
+                    title = "Khiếu nại của tôi",
+                    subtitle = "Giao dịch, đánh giá và lịch hẹn có tranh chấp",
+                    onClick = onDisputesClick
+                )
+                HorizontalDivider(
+                    color = NearbyColors.SurfaceContainer,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+                AccountMenuRow(
+                    icon = Icons.Outlined.Gavel,
+                    iconBg = NearbyColors.SurfaceLow,
+                    iconTint = NearbyColors.DeepPine,
+                    title = "Cảnh cáo và xử phạt",
+                    subtitle = "Xem quyết định và gửi kháng nghị",
+                    onClick = onSanctionsClick
                 )
                 HorizontalDivider(
                     color = NearbyColors.SurfaceContainer,

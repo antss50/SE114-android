@@ -22,6 +22,7 @@ import vn.edu.uit.nearby.data.remote.api.TransactionApiService
 import vn.edu.uit.nearby.data.remote.api.AuthApiService
 import vn.edu.uit.nearby.data.remote.api.ChatApiService
 import vn.edu.uit.nearby.data.remote.api.ListingApiService
+import vn.edu.uit.nearby.data.remote.api.ModerationApiService
 import vn.edu.uit.nearby.data.remote.api.NotificationApiService
 import vn.edu.uit.nearby.data.remote.api.UserApiService
 import java.util.concurrent.TimeUnit
@@ -153,6 +154,11 @@ object NetworkModule {
     @Singleton
     fun provideReputationApiService(retrofit: Retrofit): ReputationApiService =
         retrofit.create(ReputationApiService::class.java)
+
+    @Provides
+    @Singleton
+    fun provideModerationApiService(retrofit: Retrofit): ModerationApiService =
+        retrofit.create(ModerationApiService::class.java)
 
     @Provides
     @Singleton

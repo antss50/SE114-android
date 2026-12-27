@@ -76,6 +76,9 @@ fun TransactionDetailRoute(
     transactionId: String,
     onBack: () -> Unit,
     onOpenListing: (String) -> Unit,
+    onReportProblem: () -> Unit,
+    onContestNoShow: (appointmentId: String) -> Unit,
+    onOpenDisputes: () -> Unit,
     viewModel: TransactionDetailViewModel = hiltViewModel()
 ) {
     LaunchedEffect(transactionId) { viewModel.start(transactionId) }
@@ -110,6 +113,9 @@ fun TransactionDetailRoute(
         onBack = onBack,
         onRefresh = { viewModel.reload() },
         onOpenListing = onOpenListing,
+        onReportProblem = onReportProblem,
+        onContestNoShow = onContestNoShow,
+        onOpenDisputes = onOpenDisputes,
         onMessageShown = viewModel::consumeMessage,
         onMarkSold = viewModel::markSold,
         onDenySale = viewModel::denySale,
@@ -150,6 +156,9 @@ fun TransactionDetailScreen(
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onOpenListing: (String) -> Unit,
+    onReportProblem: () -> Unit,
+    onContestNoShow: (appointmentId: String) -> Unit,
+    onOpenDisputes: () -> Unit,
     onMessageShown: () -> Unit,
     onAccept: () -> Unit,
     onReject: () -> Unit,
@@ -223,6 +232,9 @@ fun TransactionDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 SummaryCard(detail, state.counterpartName, onOpenListing)
+                detail.contestableNoShow
+                    ?.takeIf { detail.summary.status != TransactionStatus.ACCEPTED || it != detail.noShowAppointment }
+                    ?.let { NoShowCard(it, detail.summary.counterpartId, onContest = { onContestNoShow(it.id) }) }
                 when (detail.summary.status) {
                     TransactionStatus.OFFERED -> OfferCard(detail, state.busy, onAccept, onReject, onWithdraw)
                     TransactionStatus.ACCEPTED -> {
@@ -233,7 +245,8 @@ fun TransactionDetailScreen(
                             onConfirmMeeting = onConfirmMeeting,
                             onDeclineMeeting = onDeclineMeeting,
                             onCancelMeeting = onCancelMeeting,
-                            onReportNoShow = onReportNoShow
+                            onReportNoShow = onReportNoShow,
+                            onContestNoShow = onContestNoShow
                         )
                         val appointment = detail.currentAppointment
                         if (appointment?.status == "CONFIRMED") {
@@ -263,6 +276,10 @@ fun TransactionDetailScreen(
                 }
                 if (detail.onHold) {
                     NearbyBanner(message = "Giao dịch đang có khiếu nại nên tạm dừng.", tone = BannerTone.WARNING)
+                    NearbyOutlinedButton(text = "Xem khiếu nại", onClick = onOpenDisputes)
+                }
+                if (TransactionAction.REPORT_PROBLEM in detail.actions) {
+                    TextButton(onClick = onReportProblem) { Text("Báo cáo vấn đề", color = NearbyColors.BrickRed) }
                 }
             }
         }

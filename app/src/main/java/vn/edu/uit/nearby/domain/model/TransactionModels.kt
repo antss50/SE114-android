@@ -22,6 +22,7 @@ object TransactionAction {
     const val DENY_SALE = "DENY_SALE"
     const val CANCEL = "CANCEL"
     const val PROPOSE_APPOINTMENT = "PROPOSE_APPOINTMENT"
+    const val REPORT_PROBLEM = "REPORT_PROBLEM"
 }
 
 enum class TradeRole { BUYER, SELLER;
@@ -97,6 +98,15 @@ data class TransactionDetail(
 
     /** The newest meeting when somebody was reported absent from it and no new one was proposed since. */
     val noShowAppointment: Appointment? get() = appointments.firstOrNull()?.takeIf { it.hasNoShowReport }
+
+    /**
+     * The meeting the partner says the caller missed, while it can still be contested. It stays open to
+     * contest after a new meeting is proposed or the trade is cancelled.
+     */
+    val contestableNoShow: Appointment?
+        get() = appointments.firstOrNull {
+            it.status == AppointmentStatus.NO_SHOW_REPORTED && it.noShowReportedBy == summary.counterpartId
+        }
 }
 
 /** Aggregate check-in state of both parties for one appointment. */

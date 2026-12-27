@@ -1,4 +1,4 @@
-package vn.edu.uit.nearby.ui.chat.detail
+package vn.edu.uit.nearby.ui.photo
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -16,7 +16,7 @@ private const val MAX_SIDE = 2_048
 private const val JPEG_QUALITY = 85
 
 /** Reads a picked image. HEIC and photos over the size limit are converted to a smaller JPEG first. */
-internal suspend fun readChatImage(context: Context, uri: Uri): PickedImage = withContext(Dispatchers.IO) {
+internal suspend fun readPickedImage(context: Context, uri: Uri): PickedImage = withContext(Dispatchers.IO) {
     val type = context.contentResolver.getType(uri)
     val original = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
     if (original == null || PresignedUploader.isAllowedImage(type, original.size.toLong())) {

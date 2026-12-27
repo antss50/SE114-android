@@ -281,6 +281,23 @@ class TransactionDetailViewModelTest {
     }
 
     @Test
+    fun `a no-show against me stays contestable after a new proposal`() {
+        val reported = appointment("NO_SHOW_REPORTED").copy(id = "ap-old")
+        val newer = appointment("PROPOSED")
+        fun contestable(by: String) = detail().let {
+            it.copy(
+                appointments = listOf(
+                    newer,
+                    reported.copy(noShowReportedBy = if (by == "partner") it.summary.counterpartId else "me")
+                )
+            ).contestableNoShow?.id
+        }
+
+        assertEquals("ap-old", contestable(by = "partner"))
+        assertEquals(null, contestable(by = "me"))
+    }
+
+    @Test
     fun `a new proposal replaces an old no-show report on screen`() = viewModelTest {
         meeting(appointment("PROPOSED", id = "ap-2"), appointment("NO_SHOW_REPORTED"))
 

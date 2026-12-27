@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import vn.edu.uit.nearby.core.network.SessionEvent
+import vn.edu.uit.nearby.domain.model.DisputeType
+import vn.edu.uit.nearby.domain.model.ReportTarget
 import vn.edu.uit.nearby.fcm.EXTRA_DEEP_LINK
 import vn.edu.uit.nearby.ui.area.BrowseAreaPickerRoute
 import vn.edu.uit.nearby.ui.area.ManageAreasRoute
@@ -35,6 +37,12 @@ import vn.edu.uit.nearby.ui.listing.editor.ListingEditorRoute
 import vn.edu.uit.nearby.ui.listing.favorites.FavoritesRoute
 import vn.edu.uit.nearby.ui.listing.manage.MyListingsRoute
 import vn.edu.uit.nearby.ui.listing.map.MapDiscoveryRoute
+import vn.edu.uit.nearby.ui.moderation.DisputeDetailRoute
+import vn.edu.uit.nearby.ui.moderation.DisputeFormRoute
+import vn.edu.uit.nearby.ui.moderation.DisputeListRoute
+import vn.edu.uit.nearby.ui.moderation.MyReportsRoute
+import vn.edu.uit.nearby.ui.moderation.ReportRoute
+import vn.edu.uit.nearby.ui.moderation.SanctionListRoute
 import vn.edu.uit.nearby.ui.notification.NotificationListRoute
 import vn.edu.uit.nearby.ui.notification.NotificationSettingsRoute
 import vn.edu.uit.nearby.ui.profile.ProfileRoute
@@ -169,6 +177,24 @@ data class ChatDestination(val conversationId: String)
 data object NotificationListDestination
 
 @Serializable
+data class ReportDestination(val target: String, val targetId: String)
+
+@Serializable
+data object MyReportsDestination
+
+@Serializable
+data class DisputeFormDestination(val type: String, val targetId: String)
+
+@Serializable
+data object DisputeListDestination
+
+@Serializable
+data class DisputeDetailDestination(val disputeId: String)
+
+@Serializable
+data object SanctionListDestination
+
+@Serializable
 data object NotificationSettingsDestination
 
 @Composable
@@ -197,6 +223,12 @@ fun NearbyNavHost(
         }
     }
     val openLogin: () -> Unit = { navController.navigate(LoginDestination()) { launchSingleTop = true } }
+    val openReport: (ReportTarget, String) -> Unit = { target, id ->
+        navController.navigate(ReportDestination(target.name, id)) { launchSingleTop = true }
+    }
+    val openDisputeForm: (DisputeType, String) -> Unit = { type, id ->
+        navController.navigate(DisputeFormDestination(type.name, id)) { launchSingleTop = true }
+    }
     val openDeepLink: (String) -> Boolean = { link ->
         val destination = destinationFor(link)
         if (destination == HomeDestination) {
@@ -512,7 +544,11 @@ fun NearbyNavHost(
                 },
                 onOpenTransactions = {
                     navController.navigate(TransactionListDestination)
-                }
+                },
+                onOpenPublicProfile = { id -> navController.navigate(PublicProfileDestination(userId = id)) },
+                onOpenReports = { navController.navigate(MyReportsDestination) },
+                onOpenDisputes = { navController.navigate(DisputeListDestination) },
+                onOpenSanctions = { navController.navigate(SanctionListDestination) }
             )
         }
 
@@ -637,7 +673,10 @@ fun NearbyNavHost(
                 onBack = { navController.popBackStack() },
                 onOpenListing = { listingId ->
                     navController.navigate(ListingDetailDestination(listingId = listingId))
-                }
+                },
+                onReportUser = { openReport(ReportTarget.USER, args.userId) },
+                onReportReview = { id -> openReport(ReportTarget.REVIEW, id) },
+                onDisputeReview = { id -> openDisputeForm(DisputeType.REVIEW, id) }
             )
         }
 
@@ -678,7 +717,8 @@ fun NearbyNavHost(
                 onOpenConversations = { openTab(MainTab.CHAT) },
                 onOpenLogin = openLogin,
                 onOpenManageAreas = { navController.navigate(ManageAreasDestination) },
-                onOpenSettings = { navController.navigate(SettingsDestination()) }
+                onOpenSettings = { navController.navigate(SettingsDestination()) },
+                onReport = { id -> openReport(ReportTarget.LISTING, id) }
             )
         }
 
@@ -698,7 +738,8 @@ fun NearbyNavHost(
                     navController.navigate(ListingDetailDestination(listingId = id)) { launchSingleTop = true }
                 },
                 onOpenProfile = { id -> navController.navigate(PublicProfileDestination(userId = id)) },
-                onOpenTransaction = { id -> navController.navigate(TransactionDetailDestination(id)) }
+                onOpenTransaction = { id -> navController.navigate(TransactionDetailDestination(id)) },
+                onReportMessage = { id -> openReport(ReportTarget.MESSAGE, id.toString()) }
             )
         }
 
@@ -730,8 +771,60 @@ fun NearbyNavHost(
                 onBack = { navController.popBackStack() },
                 onOpenListing = { listingId ->
                     navController.navigate(ListingDetailDestination(listingId = listingId))
+                },
+                onReportProblem = { openDisputeForm(DisputeType.TRANSACTION, args.transactionId) },
+                onContestNoShow = { id -> openDisputeForm(DisputeType.NO_SHOW, id) },
+                onOpenDisputes = { navController.navigate(DisputeListDestination) }
+            )
+        }
+
+        composable<ReportDestination> { backStackEntry ->
+            val args = backStackEntry.toRoute<ReportDestination>()
+            ReportRoute(
+                target = ReportTarget.valueOf(args.target),
+                targetId = args.targetId,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<MyReportsDestination> {
+            MyReportsRoute(onBack = { navController.popBackStack() })
+        }
+
+        composable<DisputeFormDestination> { backStackEntry ->
+            val args = backStackEntry.toRoute<DisputeFormDestination>()
+            DisputeFormRoute(
+                type = DisputeType.valueOf(args.type),
+                targetId = args.targetId,
+                onBack = { navController.popBackStack() },
+                onOpened = { id ->
+                    navController.navigate(DisputeDetailDestination(id)) {
+                        popUpTo<DisputeFormDestination> { inclusive = true }
+                    }
                 }
             )
+        }
+
+        composable<DisputeListDestination> {
+            DisputeListRoute(
+                onBack = { navController.popBackStack() },
+                onOpenDispute = { id -> navController.navigate(DisputeDetailDestination(id)) }
+            )
+        }
+
+        composable<DisputeDetailDestination> { backStackEntry ->
+            val args = backStackEntry.toRoute<DisputeDetailDestination>()
+            DisputeDetailRoute(
+                disputeId = args.disputeId,
+                onBack = { navController.popBackStack() },
+                onOpenTransaction = { id ->
+                    navController.navigate(TransactionDetailDestination(id)) { launchSingleTop = true }
+                }
+            )
+        }
+
+        composable<SanctionListDestination> {
+            SanctionListRoute(onBack = { navController.popBackStack() })
         }
     }
 }

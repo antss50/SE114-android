@@ -11,6 +11,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -25,7 +26,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -36,17 +40,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import vn.edu.uit.nearby.core.designsystem.NearbyColors
 import vn.edu.uit.nearby.core.designsystem.NearbyTheme
 import vn.edu.uit.nearby.domain.model.ListingDetail
-import vn.edu.uit.nearby.ui.account.TradingGateDialog
-import vn.edu.uit.nearby.ui.chat.StartChatUiState
-import vn.edu.uit.nearby.ui.chat.StartChatViewModel
 import vn.edu.uit.nearby.domain.model.PublicSeller
 import vn.edu.uit.nearby.domain.model.PublicSellerReputation
 import vn.edu.uit.nearby.domain.model.SellerSummary
+import vn.edu.uit.nearby.ui.account.TradingGateDialog
+import vn.edu.uit.nearby.ui.chat.StartChatUiState
+import vn.edu.uit.nearby.ui.chat.StartChatViewModel
 import vn.edu.uit.nearby.ui.listing.components.ListingLoadingPanel
 import vn.edu.uit.nearby.ui.listing.components.ListingMessagePanel
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import vn.edu.uit.nearby.ui.transaction.MakeOfferDialog
 
 @Composable
@@ -65,6 +66,7 @@ fun ListingDetailRoute(
     onOpenLogin: () -> Unit = {},
     onOpenManageAreas: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onReport: (listingId: String) -> Unit = {},
     viewModel: ListingDetailViewModel = hiltViewModel(),
     startChatViewModel: StartChatViewModel = hiltViewModel()
 ) {
@@ -118,6 +120,7 @@ fun ListingDetailRoute(
         onOpenTransactions = onOpenTransactions,
         onMessageSeller = startChatViewModel::open,
         onOpenConversations = onOpenConversations,
+        onReport = onReport,
         snackbarHostState = snackbarHostState,
         modifier = modifier
     )
@@ -137,6 +140,7 @@ fun ListingDetailScreen(
     onOpenTransactions: () -> Unit = {},
     onMessageSeller: (String) -> Unit = {},
     onOpenConversations: () -> Unit = {},
+    onReport: (listingId: String) -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     var showOfferDialog by rememberSaveable { mutableStateOf(false) }
@@ -189,6 +193,15 @@ fun ListingDetailScreen(
                                 )
                             }
                         } else {
+                            if (listing.actions?.report?.enabled == true) {
+                                IconButton(onClick = { onReport(listing.id) }) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Flag,
+                                        contentDescription = "Báo cáo tin đăng",
+                                        tint = NearbyColors.CharcoalSlate
+                                    )
+                                }
+                            }
                             IconButton(
                                 onClick = onToggleFavorite,
                                 enabled = !state.isTogglingFavorite

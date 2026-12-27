@@ -62,6 +62,10 @@ fun ProfileRoute(
     onOpenMyListings: () -> Unit = {},
     onOpenFavorites: () -> Unit = {},
     onOpenTransactions: () -> Unit = {},
+    onOpenPublicProfile: (userId: String) -> Unit = {},
+    onOpenReports: () -> Unit = {},
+    onOpenDisputes: () -> Unit = {},
+    onOpenSanctions: () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
@@ -99,6 +103,10 @@ fun ProfileRoute(
         onOpenMyListings = onOpenMyListings,
         onOpenFavorites = onOpenFavorites,
         onOpenTransactions = onOpenTransactions,
+        onOpenPublicProfile = onOpenPublicProfile,
+        onOpenReports = onOpenReports,
+        onOpenDisputes = onOpenDisputes,
+        onOpenSanctions = onOpenSanctions,
         bottomBar = bottomBar,
         modifier = modifier
     )
@@ -120,6 +128,10 @@ fun ProfileScreen(
     onOpenMyListings: () -> Unit = {},
     onOpenFavorites: () -> Unit = {},
     onOpenTransactions: () -> Unit = {},
+    onOpenPublicProfile: (userId: String) -> Unit = {},
+    onOpenReports: () -> Unit = {},
+    onOpenDisputes: () -> Unit = {},
+    onOpenSanctions: () -> Unit = {},
     bottomBar: @Composable () -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -246,6 +258,10 @@ fun ProfileScreen(
                     onSettingsClick = onOpenSettings,
                     onTransactionHistoryClick = onOpenTransactions,
                     onSavedItemsClick = onOpenFavorites,
+                    onReviewsAboutMeClick = { onOpenPublicProfile(profile.id) },
+                    onReportsClick = onOpenReports,
+                    onDisputesClick = onOpenDisputes,
+                    onSanctionsClick = onOpenSanctions,
                     onLogoutClick = onLogoutClick
                 )
             }

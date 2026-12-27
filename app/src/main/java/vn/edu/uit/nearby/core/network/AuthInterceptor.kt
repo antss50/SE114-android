@@ -23,6 +23,10 @@ class AuthInterceptor @Inject constructor(
             return chain.proceed(request)
         }
 
+        request.tag(AppealToken::class.java)?.let { appeal ->
+            return chain.proceed(request.newBuilder().header("Authorization", "Bearer ${appeal.value}").build())
+        }
+
         val currentToken = tokenStorage.currentAccessToken()
         if (currentToken != null && tokenStorage.isAccessTokenExpiringSoon(PROACTIVE_REFRESH_WINDOW_SECONDS)) {
             runBlocking {

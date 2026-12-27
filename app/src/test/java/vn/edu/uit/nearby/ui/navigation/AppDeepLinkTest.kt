@@ -22,7 +22,7 @@ class AppDeepLinkTest {
             arrayOf("app://areas/a-1", ManageAreasDestination),
             arrayOf("app://home", HomeDestination),
             arrayOf("app://account", ProfileDestination),
-            arrayOf("app://disputes/d-1", null),
+            arrayOf("app://disputes/d-1", DisputeDetailDestination("d-1")),
             arrayOf("app://conversations", null),
             arrayOf("app://conversations/a/b", null),
             arrayOf("https://conversations/c-1", null),

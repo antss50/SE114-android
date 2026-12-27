@@ -41,7 +41,8 @@ internal fun MeetingCard(
     onConfirmMeeting: () -> Unit,
     onDeclineMeeting: () -> Unit,
     onCancelMeeting: () -> Unit,
-    onReportNoShow: () -> Unit
+    onReportNoShow: () -> Unit,
+    onContestNoShow: (appointmentId: String) -> Unit
 ) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
     var showCancel by rememberSaveable { mutableStateOf(false) }
@@ -51,7 +52,7 @@ internal fun MeetingCard(
     NearbyCard {
         SectionTitle("Lịch hẹn gặp")
         if (noShow != null) {
-            NoShowInfo(noShow, partnerId = detail.summary.counterpartId)
+            NoShowInfo(noShow, partnerId = detail.summary.counterpartId, onContest = { onContestNoShow(noShow.id) })
         } else if (appointment == null) {
             Text("Chưa có lịch hẹn. Hai bên chốt giờ và nơi gặp để giao hàng.", color = NearbyColors.MutedSlate)
         } else {
@@ -118,18 +119,29 @@ internal fun MeetingCard(
     }
 }
 
+/** For a no-show report the meeting card no longer shows. */
 @Composable
-private fun NoShowInfo(appointment: Appointment, partnerId: String) {
+internal fun NoShowCard(appointment: Appointment, partnerId: String, onContest: () -> Unit) {
+    NearbyCard {
+        SectionTitle("Báo vắng mặt")
+        NoShowInfo(appointment, partnerId, onContest)
+    }
+}
+
+@Composable
+private fun NoShowInfo(appointment: Appointment, partnerId: String, onContest: () -> Unit) {
     AppointmentInfo(appointment)
+    val reportedAgainstMe = appointment.status == AppointmentStatus.NO_SHOW_REPORTED &&
+        appointment.noShowReportedBy == partnerId
     val message = when {
         appointment.status == AppointmentStatus.NO_SHOW_CONFIRMED -> "Báo vắng mặt đã được xác nhận."
         appointment.status == AppointmentStatus.DISPUTED -> "Báo vắng mặt đang được khiếu nại, chờ quản trị viên xử lý."
-        appointment.noShowReportedBy == partnerId ->
-            "Bên kia báo bạn vắng mặt. Hạn khiếu nại: ${formatTime(appointment.contestDeadlineAt)}. " +
-                "Tính năng khiếu nại trong ứng dụng đang được phát triển."
+        reportedAgainstMe ->
+            "Bên kia báo bạn vắng mặt. Bạn có thể phản đối đến ${formatTime(appointment.contestDeadlineAt)}."
         else -> "Bạn đã báo bên kia vắng mặt. Họ có thể khiếu nại tới ${formatTime(appointment.contestDeadlineAt)}."
     }
     NearbyBanner(message = message, tone = BannerTone.WARNING)
+    if (reportedAgainstMe) NearbyOutlinedButton(text = "Tôi không vắng mặt", onClick = onContest)
 }
 
 @Composable

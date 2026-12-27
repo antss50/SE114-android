@@ -5,9 +5,12 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -19,6 +22,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -52,6 +57,7 @@ import vn.edu.uit.nearby.ui.chat.formatMessageTime
 import vn.edu.uit.nearby.ui.listing.components.formatListingPrice
 
 private val BUBBLE_MAX_WIDTH = 300.dp
+private const val LONG_PRESS_LABEL = "Mở menu tin nhắn"
 
 @Composable
 internal fun ChatListingCard(listing: ConversationListing, status: String?, onClick: () -> Unit) {
@@ -113,6 +119,7 @@ internal fun MessageBubble(
     mine: Boolean,
     seen: Boolean,
     onImageFailed: (url: String) -> Unit,
+    onReport: () -> Unit,
     onOpenTransaction: (String) -> Unit
 ) {
     val content = message.content
@@ -124,12 +131,26 @@ internal fun MessageBubble(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = if (mine) Alignment.End else Alignment.Start
     ) {
-        BubbleSurface(mine) {
-            when (content) {
-                is MessageContent.Text -> Text(content.body)
-                is MessageContent.Images -> ImageGroup(content.images, onImageFailed)
-                is MessageContent.Location -> PlaceContent(content.placeName, content.latitude, content.longitude)
-                is MessageContent.System -> Unit
+        var menuOpen by remember { mutableStateOf(false) }
+        val onLongPress: (() -> Unit)? = if (mine) null else ({ menuOpen = true })
+        Box {
+            BubbleSurface(mine, onLongPress) {
+                when (content) {
+                    is MessageContent.Text -> Text(content.body)
+                    is MessageContent.Images -> ImageGroup(content.images, onImageFailed, onLongPress)
+                    is MessageContent.Location ->
+                        PlaceContent(content.placeName, content.latitude, content.longitude, onLongPress)
+                    is MessageContent.System -> Unit
+                }
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text("Báo cáo tin nhắn") },
+                    onClick = {
+                        menuOpen = false
+                        onReport()
+                    }
+                )
             }
         }
         Text(
@@ -166,8 +187,9 @@ internal fun PendingBubble(message: OutgoingMessage, onRetry: () -> Unit, onDisc
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BubbleSurface(mine: Boolean, content: @Composable () -> Unit) {
+private fun BubbleSurface(mine: Boolean, onLongPress: (() -> Unit)? = null, content: @Composable () -> Unit) {
     Surface(
         color = if (mine) NearbyColors.DeepPine else NearbyColors.PureWhite,
         contentColor = if (mine) Color.White else NearbyColors.CharcoalSlate,
@@ -179,7 +201,12 @@ private fun BubbleSurface(mine: Boolean, content: @Composable () -> Unit) {
         ),
         modifier = Modifier.widthIn(max = BUBBLE_MAX_WIDTH)
     ) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) { content() }
+        val pressable = if (onLongPress == null) {
+            Modifier
+        } else {
+            Modifier.combinedClickable(onLongClickLabel = LONG_PRESS_LABEL, onLongClick = onLongPress, onClick = {})
+        }
+        Column(pressable.padding(horizontal = 14.dp, vertical = 10.dp)) { content() }
     }
 }
 
@@ -205,9 +232,9 @@ private fun SystemNote(content: MessageContent.System, onOpenTransaction: (Strin
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
-private fun ImageGroup(images: List<ChatImage>, onFailed: (url: String) -> Unit) {
+private fun ImageGroup(images: List<ChatImage>, onFailed: (url: String) -> Unit, onLongPress: (() -> Unit)?) {
     var opened by remember { mutableStateOf<Int?>(null) }
     val size = if (images.size == 1) 220.dp else 120.dp
     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -220,7 +247,11 @@ private fun ImageGroup(images: List<ChatImage>, onFailed: (url: String) -> Unit)
                 modifier = Modifier
                     .size(size)
                     .clip(RoundedCornerShape(10.dp))
-                    .clickable { opened = index }
+                    .combinedClickable(
+                        onLongClickLabel = LONG_PRESS_LABEL.takeIf { onLongPress != null },
+                        onLongClick = onLongPress,
+                        onClick = { opened = index }
+                    )
             )
         }
     }
@@ -239,11 +270,16 @@ private fun ImageGroup(images: List<ChatImage>, onFailed: (url: String) -> Unit)
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PlaceContent(name: String, latitude: Double, longitude: Double) {
+private fun PlaceContent(name: String, latitude: Double, longitude: Double, onLongPress: (() -> Unit)?) {
     val context = LocalContext.current
     Row(
-        modifier = Modifier.clickable { openMap(context, name, latitude, longitude) },
+        modifier = Modifier.combinedClickable(
+            onLongClickLabel = LONG_PRESS_LABEL.takeIf { onLongPress != null },
+            onLongClick = onLongPress,
+            onClick = { openMap(context, name, latitude, longitude) }
+        ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {

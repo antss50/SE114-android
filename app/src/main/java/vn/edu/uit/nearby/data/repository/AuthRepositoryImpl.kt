@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import vn.edu.uit.nearby.core.common.AppResult
 import vn.edu.uit.nearby.core.common.DomainError
 import vn.edu.uit.nearby.core.network.TokenRefresher
+import vn.edu.uit.nearby.core.storage.AppealAccessStore
 import vn.edu.uit.nearby.core.storage.TokenStorage
 import vn.edu.uit.nearby.data.mapper.ErrorMapper
 import vn.edu.uit.nearby.data.remote.api.AuthApiService
@@ -47,6 +48,7 @@ class AuthRepositoryImpl @Inject constructor(
     private val tokenRefresher: TokenRefresher,
     private val errorMapper: ErrorMapper,
     private val fcmTokenProvider: FcmTokenProvider,
+    private val appealAccessStore: AppealAccessStore,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) : AuthRepository {
 
@@ -134,6 +136,11 @@ class AuthRepositoryImpl @Inject constructor(
                 refreshToken = response.refreshToken
             )
             response.toDomain()
+        }.also { result ->
+            when (result) {
+                is AppResult.Success -> appealAccessStore.clear()
+                is AppResult.Error -> appealAccessStore.remember(result.error)
+            }
         }
 
     override suspend fun refreshSession(): AppResult<AuthTokens> = withContext(ioDispatcher) {

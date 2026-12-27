@@ -59,6 +59,7 @@ import vn.edu.uit.nearby.core.designsystem.NearbyBanner
 import vn.edu.uit.nearby.core.designsystem.NearbyColors
 import vn.edu.uit.nearby.domain.model.ChatLimits
 import vn.edu.uit.nearby.ui.chat.formatMessageDay
+import vn.edu.uit.nearby.ui.photo.readPickedImage
 import vn.edu.uit.nearby.ui.transaction.ConfirmActionDialog
 
 @Composable
@@ -68,6 +69,7 @@ fun ChatRoute(
     onOpenListing: (String) -> Unit,
     onOpenProfile: (String) -> Unit,
     onOpenTransaction: (String) -> Unit,
+    onReportMessage: (messageId: Long) -> Unit,
     viewModel: ChatViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -80,7 +82,7 @@ fun ChatRoute(
     ) { uris ->
         scope.launch {
             uris.forEach { uri ->
-                val image = readChatImage(context, uri)
+                val image = readPickedImage(context, uri)
                 viewModel.addImage(uri.toString(), image.contentType, image.bytes)
             }
         }
@@ -128,7 +130,8 @@ fun ChatRoute(
         onMarkSold = viewModel::markSold,
         onOpenListing = onOpenListing,
         onOpenProfile = onOpenProfile,
-        onOpenTransaction = onOpenTransaction
+        onOpenTransaction = onOpenTransaction,
+        onReportMessage = onReportMessage
     )
 }
 
@@ -153,7 +156,8 @@ fun ChatScreen(
     onMarkSold: () -> Unit,
     onOpenListing: (String) -> Unit,
     onOpenProfile: (String) -> Unit,
-    onOpenTransaction: (String) -> Unit
+    onOpenTransaction: (String) -> Unit,
+    onReportMessage: (messageId: Long) -> Unit
 ) {
     val partner = state.conversation?.counterpart
     Scaffold(
@@ -233,7 +237,8 @@ fun ChatScreen(
                     onRetryMessage = onRetryMessage,
                     onDiscardMessage = onDiscardMessage,
                     onImageFailed = onImageFailed,
-                    onOpenTransaction = onOpenTransaction
+                    onOpenTransaction = onOpenTransaction,
+                    onReportMessage = onReportMessage
                 )
             }
         }
@@ -247,7 +252,8 @@ private fun MessageList(
     onRetryMessage: (String) -> Unit,
     onDiscardMessage: (String) -> Unit,
     onImageFailed: (messageId: Long, url: String) -> Unit,
-    onOpenTransaction: (String) -> Unit
+    onOpenTransaction: (String) -> Unit,
+    onReportMessage: (messageId: Long) -> Unit
 ) {
     val newestFirst = remember(state.messages) { state.messages.asReversed() }
     // Both lists hold a message for a moment after it was stored; show it once.
@@ -288,6 +294,7 @@ private fun MessageList(
                     mine = state.isMine(message),
                     seen = message.id == lastReadMine,
                     onImageFailed = { url -> onImageFailed(message.id, url) },
+                    onReport = { onReportMessage(message.id) },
                     onOpenTransaction = onOpenTransaction
                 )
             }

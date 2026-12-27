@@ -34,6 +34,8 @@ internal fun PublicReviewsSection(
     failed: Boolean,
     hasMore: Boolean,
     onLoadMore: () -> Unit,
+    reviewActionLabel: String,
+    onReviewAction: (reviewId: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     NearbyCard(modifier = modifier) {
@@ -47,6 +49,9 @@ internal fun PublicReviewsSection(
             reviews.forEachIndexed { index, review ->
                 if (index > 0) HorizontalDivider(color = NearbyColors.GhostGreenBorder)
                 PublicReviewRow(review)
+                TextButton(onClick = { onReviewAction(review.id) }) {
+                    Text(reviewActionLabel, color = NearbyColors.MutedSlate)
+                }
             }
             when {
                 loading -> CircularProgressIndicator(
@@ -115,7 +120,9 @@ private fun PublicReviewsSectionPreview() {
             loading = false,
             failed = false,
             hasMore = true,
-            onLoadMore = {}
+            onLoadMore = {},
+            reviewActionLabel = "Báo cáo đánh giá",
+            onReviewAction = {}
         )
     }
 }

@@ -3,6 +3,8 @@ package vn.edu.uit.nearby.ui.chat.detail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.UUID
+import javax.inject.Inject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,19 +26,8 @@ import vn.edu.uit.nearby.domain.repository.ListingRepository
 import vn.edu.uit.nearby.domain.repository.TransactionRepository
 import vn.edu.uit.nearby.domain.usecase.auth.ObserveCachedProfileUseCase
 import vn.edu.uit.nearby.ui.chat.formatChatError
+import vn.edu.uit.nearby.ui.photo.ImageDraft
 import vn.edu.uit.nearby.ui.transaction.formatTransactionError
-import java.util.UUID
-import javax.inject.Inject
-
-/** An image picked for the next message. It can be sent once [imageId] is known. */
-data class ImageDraft(
-    val localId: String,
-    val previewUri: String,
-    val imageId: String? = null,
-    val error: String? = null
-) {
-    val uploading: Boolean get() = imageId == null && error == null
-}
 
 data class ChatUiState(
     val loading: Boolean = true,

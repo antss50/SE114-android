@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Verified
@@ -53,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import java.util.Locale
 import vn.edu.uit.nearby.core.common.TimeFormatter
 import vn.edu.uit.nearby.core.designsystem.BannerTone
 import vn.edu.uit.nearby.core.designsystem.NearbyBanner
@@ -65,13 +67,15 @@ import vn.edu.uit.nearby.ui.listing.components.ListingPill
 import vn.edu.uit.nearby.ui.listing.components.ListingStatusPill
 import vn.edu.uit.nearby.ui.listing.components.formatListingPrice
 import vn.edu.uit.nearby.ui.listing.components.formatSellerTier
-import java.util.Locale
 
 @Composable
 fun PublicProfileRoute(
     userId: String,
     onBack: () -> Unit,
     onOpenListing: (String) -> Unit,
+    onReportUser: () -> Unit,
+    onReportReview: (reviewId: String) -> Unit,
+    onDisputeReview: (reviewId: String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PublicProfileViewModel = hiltViewModel()
 ) {
@@ -90,6 +94,9 @@ fun PublicProfileRoute(
         onRequestBlock = viewModel::requestBlockConfirm,
         onDismissBlock = viewModel::dismissBlockConfirm,
         onConfirmBlock = viewModel::confirmBlock,
+        onReportUser = onReportUser,
+        onReportReview = onReportReview,
+        onDisputeReview = onDisputeReview,
         modifier = modifier
     )
 }
@@ -105,6 +112,9 @@ fun PublicProfileScreen(
     onRequestBlock: () -> Unit,
     onDismissBlock: () -> Unit,
     onConfirmBlock: () -> Unit,
+    onReportUser: () -> Unit,
+    onReportReview: (reviewId: String) -> Unit,
+    onDisputeReview: (reviewId: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val canBlock = state.seller != null &&
@@ -139,6 +149,11 @@ fun PublicProfileScreen(
                     )
                 },
                 actions = {
+                    if (state.seller != null && !state.seller.deleted && !state.isOwnProfile) {
+                        IconButton(onClick = onReportUser) {
+                            Icon(imageVector = Icons.Outlined.Flag, contentDescription = "Báo cáo người dùng")
+                        }
+                    }
                     if (canBlock) {
                         IconButton(
                             onClick = onRequestBlock,
@@ -198,7 +213,9 @@ fun PublicProfileScreen(
                                 loading = state.isLoadingReviews,
                                 failed = state.reviewsFailed,
                                 hasMore = state.nextReviewsCursor != null,
-                                onLoadMore = onLoadMoreReviews
+                                onLoadMore = onLoadMoreReviews,
+                                reviewActionLabel = if (state.isOwnProfile) "Khiếu nại đánh giá" else "Báo cáo đánh giá",
+                                onReviewAction = if (state.isOwnProfile) onDisputeReview else onReportReview
                             )
                         }
                         item(key = "listings_title", span = { GridItemSpan(maxLineSpan) }) {

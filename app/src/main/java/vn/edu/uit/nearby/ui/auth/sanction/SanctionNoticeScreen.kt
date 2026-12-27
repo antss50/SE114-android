@@ -15,28 +15,31 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Gavel
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import vn.edu.uit.nearby.core.common.TimeFormatter
 import vn.edu.uit.nearby.core.designsystem.BannerTone
 import vn.edu.uit.nearby.core.designsystem.NearbyBanner
 import vn.edu.uit.nearby.core.designsystem.NearbyCard
 import vn.edu.uit.nearby.core.designsystem.NearbyColors
-import vn.edu.uit.nearby.core.designsystem.NearbyOutlinedButton
 import vn.edu.uit.nearby.core.designsystem.NearbyPrimaryButton
 import vn.edu.uit.nearby.core.designsystem.NearbyTheme
+import vn.edu.uit.nearby.ui.moderation.AppealSection
+import vn.edu.uit.nearby.ui.moderation.SanctionUiState
+import vn.edu.uit.nearby.ui.moderation.SanctionViewModel
 
 @Composable
 fun SanctionNoticeRoute(
@@ -44,9 +47,14 @@ fun SanctionNoticeRoute(
     suspendedUntil: String?,
     isBanned: Boolean,
     onBackToLogin: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    viewModel: SanctionViewModel = hiltViewModel()
 ) {
+    val appeal by viewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel) { viewModel.loadRefusedSignIn() }
     SanctionNoticeScreen(
+        appeal = appeal,
+        onAppeal = viewModel::appeal,
         reason = reason,
         suspendedUntil = suspendedUntil,
         isBanned = isBanned,
@@ -61,10 +69,10 @@ fun SanctionNoticeScreen(
     suspendedUntil: String?,
     isBanned: Boolean,
     onBackToLogin: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    appeal: SanctionUiState = SanctionUiState(),
+    onAppeal: (sanctionId: String, statement: String) -> Unit = { _, _ -> }
 ) {
-    var appealHintVisible by rememberSaveable { mutableStateOf(false) }
-
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -145,19 +153,24 @@ fun SanctionNoticeScreen(
             }
         }
 
-        if (appealHintVisible) {
-            NearbyBanner(
-                title = "Gửi khiếu nại",
-                message = "Tính năng gửi khiếu nại trực tiếp sẽ khả dụng khi phân hệ Kiểm duyệt được tích hợp. Vui lòng liên hệ bộ phận hỗ trợ nếu cần xem xét lại.",
-                tone = BannerTone.INFO
-            )
-        }
+        appeal.message?.let { NearbyBanner(message = it, tone = BannerTone.SUCCESS) }
+        appeal.error?.let { NearbyBanner(message = it, tone = BannerTone.ERROR) }
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            NearbyOutlinedButton(
-                text = "Gửi khiếu nại",
-                onClick = { appealHintVisible = true }
-            )
+            val sanction = appeal.items.firstOrNull()
+            when {
+                sanction != null -> AppealSection(
+                    sanction = sanction,
+                    sending = appeal.sending,
+                    onAppeal = { onAppeal(sanction.id, it) }
+                )
+                appeal.loading -> CircularProgressIndicator(color = NearbyColors.LeafGreen)
+                appeal.error == null -> Text(
+                    text = "Nếu còn trong hạn kháng nghị, hãy đăng nhập lại để mở quyết định và gửi kháng nghị.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = NearbyColors.MutedSlate
+                )
+            }
             NearbyPrimaryButton(
                 text = "Quay lại đăng nhập",
                 onClick = onBackToLogin
