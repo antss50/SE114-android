@@ -27,6 +27,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import vn.edu.uit.nearby.core.common.AppResult
 import vn.edu.uit.nearby.core.common.DomainError
 import vn.edu.uit.nearby.core.location.LocationTracker
+import vn.edu.uit.nearby.data.repository.FakeCheckInReceiptStorage
 import vn.edu.uit.nearby.data.repository.FakeListingRepository
 import vn.edu.uit.nearby.data.repository.FakeTransactionRepository
 import vn.edu.uit.nearby.data.repository.FakeTransactionRepository.Companion.appointment
@@ -51,6 +52,7 @@ class TransactionDetailViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val repo = FakeTransactionRepository()
     private val tracker = mockk<LocationTracker>()
+    private val receipts = FakeCheckInReceiptStorage()
 
     @BeforeEach
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -70,7 +72,7 @@ class TransactionDetailViewModelTest {
     }
 
     private fun started(): TransactionDetailViewModel {
-        val viewModel = TransactionDetailViewModel(repo, FakeListingRepository(), tracker)
+        val viewModel = TransactionDetailViewModel(repo, FakeListingRepository(), tracker, receipts)
         started += viewModel
         viewModel.start("tx-1")
         dispatcher.scheduler.runCurrent()
@@ -358,6 +360,43 @@ class TransactionDetailViewModelTest {
         assertEquals(CheckInState.BOTH_NEAR_MEETING, viewModel.state.checkIn.state)
         assertFalse(viewModel.state.checkIn.running)
     }
+
+    @Test
+    fun `my check-in is still shown after the app is reopened`() = viewModelTest {
+        meeting(appointment("CONFIRMED"))
+        gps(accuracy = 10.0)
+        started().checkIn()
+        runCurrent()
+
+        val reopened = started()
+
+        assertEquals(CheckInState.WAITING, reopened.state.checkIn.state)
+        assertEquals("2026-12-27T03:00:00Z", reopened.state.checkIn.myCheckInAt)
+        assertTrue(reopened.state.checkIn.checkedIn)
+    }
+
+    @Test
+    fun `the receipt of the other account or of another meeting is not mine`() = viewModelTest {
+        meeting(appointment("CONFIRMED"))
+        val myRole = started().state.detail!!.summary.role
+        receipts.save("ap-1", TradeRole.entries.first { it != myRole }, "2026-12-27T03:00:00Z")
+        receipts.save("ap-0", myRole, "2026-12-27T03:00:00Z")
+
+        assertFalse(started().state.checkIn.checkedIn)
+    }
+
+    @ParameterizedTest
+    @CsvSource("BOTH_NEAR_MEETING, true", "OUTSIDE_RANGE, true", "WAITING, false", "NO_MEETING_POINT, false")
+    fun `without a receipt the combined state tells whether I checked in`(state: CheckInState, checkedIn: Boolean) =
+        viewModelTest {
+            meeting(appointment("CONFIRMED"))
+            repo.checkInStateResult = AppResult.Success(state)
+
+            val viewModel = started()
+
+            assertNull(viewModel.state.checkIn.myCheckInAt)
+            assertEquals(checkedIn, viewModel.state.checkIn.checkedIn)
+        }
 
     @ParameterizedTest
     @ValueSource(doubles = [150.0, -1.0])

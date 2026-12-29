@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import vn.edu.uit.nearby.core.common.AppResult
 import vn.edu.uit.nearby.core.common.DomainError
 import vn.edu.uit.nearby.core.location.LocationTracker
+import vn.edu.uit.nearby.core.storage.CheckInReceiptStorage
 import vn.edu.uit.nearby.domain.model.CheckInFix
 import vn.edu.uit.nearby.domain.model.CheckInState
 import vn.edu.uit.nearby.domain.model.MeetingPoint
@@ -38,7 +39,11 @@ data class CheckInUi(
     val state: CheckInState? = null,
     val error: String? = null,
     val gpsProblem: Boolean = false
-)
+) {
+    /** Both of these results need a check-in from each side, so they count even without a saved receipt. */
+    val checkedIn: Boolean
+        get() = myCheckInAt != null || state == CheckInState.BOTH_NEAR_MEETING || state == CheckInState.OUTSIDE_RANGE
+}
 
 data class ReviewUi(
     val context: ReviewContext? = null,
@@ -66,7 +71,8 @@ data class TransactionDetailUiState(
 class TransactionDetailViewModel @Inject constructor(
     private val transactions: TransactionRepository,
     private val listings: ListingRepository,
-    private val locationTracker: LocationTracker
+    private val locationTracker: LocationTracker,
+    private val checkInReceipts: CheckInReceiptStorage
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TransactionDetailUiState())
@@ -159,10 +165,17 @@ class TransactionDetailViewModel @Inject constructor(
     private suspend fun refreshCheckInState(detail: TransactionDetail) {
         val appointment = detail.currentAppointment ?: return
         if (appointment.status != "CONFIRMED" || detail.summary.status != TransactionStatus.ACCEPTED) return
-        val state = transactions.checkInStatus(appointment.id)
-        if (state is AppResult.Success) {
-            _uiState.update { it.copy(checkIn = it.checkIn.copy(state = state.data)) }
+        if (_uiState.value.checkIn.myCheckInAt == null) {
+            val savedAt = checkInReceipts.find(appointment.id, detail.summary.role)
+            updateCheckIn(appointment.id) { it.copy(myCheckInAt = it.myCheckInAt ?: savedAt) }
         }
+        val state = transactions.checkInStatus(appointment.id)
+        if (state is AppResult.Success) updateCheckIn(appointment.id) { it.copy(state = state.data) }
+    }
+
+    /** Skips the update when another meeting replaced [appointmentId] in the meantime. */
+    private fun updateCheckIn(appointmentId: String, change: (CheckInUi) -> CheckInUi) = _uiState.update {
+        if (it.detail?.currentAppointment?.id == appointmentId) it.copy(checkIn = change(it.checkIn)) else it
     }
 
     private suspend fun loadReview() {
@@ -295,7 +308,8 @@ class TransactionDetailViewModel @Inject constructor(
 
     /** Takes a fresh fix and sends it; call only after the location permission is granted. */
     fun checkIn() {
-        val appointment = _uiState.value.detail?.currentAppointment ?: return
+        val detail = _uiState.value.detail ?: return
+        val appointment = detail.currentAppointment ?: return
         if (_uiState.value.checkIn.running) return
         _uiState.update { it.copy(checkIn = it.checkIn.copy(running = true, error = null, gpsProblem = false)) }
         viewModelScope.launch {
@@ -304,14 +318,15 @@ class TransactionDetailViewModel @Inject constructor(
             if (problem != null) {
                 failCheckIn(problem, gps = true)
             } else if (fix != null) {
-                sendCheckIn(appointment.id, fix)
+                sendCheckIn(appointment.id, detail.summary.role, fix)
             }
         }
     }
 
-    private suspend fun sendCheckIn(appointmentId: String, fix: CheckInFix) {
+    private suspend fun sendCheckIn(appointmentId: String, role: TradeRole, fix: CheckInFix) {
         when (val result = transactions.checkIn(appointmentId, fix)) {
             is AppResult.Success -> {
+                checkInReceipts.save(appointmentId, role, result.data)
                 _uiState.update { it.copy(checkIn = it.checkIn.copy(running = false, myCheckInAt = result.data)) }
                 _uiState.value.detail?.let { refreshCheckInState(it) }
             }

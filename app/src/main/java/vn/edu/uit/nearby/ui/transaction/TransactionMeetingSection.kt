@@ -60,8 +60,8 @@ internal fun MeetingCard(
             val proposedByPartner = appointment.proposedBy == detail.summary.counterpartId
             if (appointment.status == "PROPOSED") {
                 if (proposedByPartner) {
-                    NearbyPrimaryButton(text = "Đồng ý lịch hẹn", onClick = onConfirmMeeting, loading = state.busy, enabled = !state.busy)
-                    NearbyOutlinedButton(text = "Từ chối lịch hẹn", onClick = onDeclineMeeting, enabled = !state.busy)
+                    NearbyPrimaryButton(text = "Đồng ý lịch hẹn", onClick = onConfirmMeeting, loading = state.busy, enabled = !state.busy, compact = true)
+                    NearbyOutlinedButton(text = "Từ chối lịch hẹn", onClick = onDeclineMeeting, enabled = !state.busy, compact = true)
                 } else {
                     Text("Đang chờ bên kia đồng ý.", color = NearbyColors.MutedSlate)
                 }
@@ -71,7 +71,8 @@ internal fun MeetingCard(
             NearbyOutlinedButton(
                 text = if (appointment == null) "Đề xuất lịch hẹn" else "Đổi lịch hẹn",
                 onClick = { showDialog = true },
-                enabled = !state.busy
+                enabled = !state.busy,
+                compact = true
             )
         }
         if (state.canReportNoShow) {
@@ -80,7 +81,8 @@ internal fun MeetingCard(
                 onClick = { showNoShow = true },
                 enabled = !state.busy,
                 borderColor = NearbyColors.BrickRed,
-                contentColor = NearbyColors.BrickRed
+                contentColor = NearbyColors.BrickRed,
+                compact = true
             )
         }
         if (appointment != null && !detail.onHold) {
@@ -141,7 +143,7 @@ private fun NoShowInfo(appointment: Appointment, partnerId: String, onContest: (
         else -> "Bạn đã báo bên kia vắng mặt. Họ có thể khiếu nại tới ${formatTime(appointment.contestDeadlineAt)}."
     }
     NearbyBanner(message = message, tone = BannerTone.WARNING)
-    if (reportedAgainstMe) NearbyOutlinedButton(text = "Tôi không vắng mặt", onClick = onContest)
+    if (reportedAgainstMe) NearbyOutlinedButton(text = "Tôi không vắng mặt", onClick = onContest, compact = true)
 }
 
 @Composable
@@ -217,7 +219,11 @@ internal fun CheckInCard(checkIn: CheckInUi, onCheckIn: () -> Unit, onOpenAppSet
             color = NearbyColors.MutedSlate
         )
         Text(
-            text = checkIn.myCheckInAt?.let { "Bạn: đã check-in lúc ${formatTime(it)}" } ?: "Bạn: chưa check-in",
+            text = when {
+                checkIn.myCheckInAt != null -> "Bạn: đã check-in lúc ${formatTime(checkIn.myCheckInAt)}"
+                checkIn.checkedIn -> "Bạn: đã check-in"
+                else -> "Bạn: chưa check-in"
+            },
             fontWeight = FontWeight.SemiBold
         )
         checkIn.state?.let {
@@ -232,12 +238,13 @@ internal fun CheckInCard(checkIn: CheckInUi, onCheckIn: () -> Unit, onOpenAppSet
         NearbyPrimaryButton(
             text = when {
                 checkIn.running -> "Đang lấy vị trí…"
-                checkIn.error != null || checkIn.myCheckInAt != null -> "Thử lại / check-in lại"
+                checkIn.error != null || checkIn.checkedIn -> "Thử lại / check-in lại"
                 else -> "Tôi đã đến"
             },
             onClick = onCheckIn,
             loading = checkIn.running,
-            enabled = !checkIn.running
+            enabled = !checkIn.running,
+            compact = true
         )
         if (checkIn.gpsProblem) {
             TextButton(onClick = onOpenAppSettings) { Text("Mở cài đặt quyền vị trí") }

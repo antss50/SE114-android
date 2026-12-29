@@ -1,6 +1,7 @@
 package vn.edu.uit.nearby.data.repository
 
 import vn.edu.uit.nearby.core.common.AppResult
+import vn.edu.uit.nearby.core.storage.CheckInReceiptStorage
 import vn.edu.uit.nearby.domain.model.Appointment
 import vn.edu.uit.nearby.domain.model.CheckInFix
 import vn.edu.uit.nearby.domain.model.CheckInState
@@ -14,6 +15,16 @@ import vn.edu.uit.nearby.domain.model.TransactionPage
 import vn.edu.uit.nearby.domain.model.TransactionStatus
 import vn.edu.uit.nearby.domain.model.TransactionSummary
 import vn.edu.uit.nearby.domain.repository.TransactionRepository
+
+class FakeCheckInReceiptStorage : CheckInReceiptStorage {
+    private val saved = mutableMapOf<Pair<String, TradeRole>, String>()
+
+    override suspend fun find(appointmentId: String, role: TradeRole) = saved[appointmentId to role]
+
+    override suspend fun save(appointmentId: String, role: TradeRole, recordedAt: String) {
+        saved[appointmentId to role] = recordedAt
+    }
+}
 
 /** Records every command as text in [calls]; reads are not recorded. */
 class FakeTransactionRepository : TransactionRepository {
