@@ -22,10 +22,12 @@ import vn.edu.uit.nearby.domain.model.MeetingPoint
 import vn.edu.uit.nearby.domain.model.ReviewContext
 import vn.edu.uit.nearby.domain.model.ReviewInput
 import vn.edu.uit.nearby.domain.model.ReviewTag
+import vn.edu.uit.nearby.domain.model.SellerRefund
 import vn.edu.uit.nearby.domain.model.TradeRole
 import vn.edu.uit.nearby.domain.model.TransactionDetail
 import vn.edu.uit.nearby.domain.model.TransactionStatus
 import vn.edu.uit.nearby.domain.repository.ListingRepository
+import vn.edu.uit.nearby.domain.repository.ModerationRepository
 import vn.edu.uit.nearby.domain.repository.TransactionRepository
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -63,7 +65,8 @@ data class TransactionDetailUiState(
     val checkIn: CheckInUi = CheckInUi(),
     /** The meeting is confirmed and the grace period after it has passed. */
     val canReportNoShow: Boolean = false,
-    val review: ReviewUi = ReviewUi()
+    val review: ReviewUi = ReviewUi(),
+    val sellerRefund: SellerRefund? = null
 )
 
 /** A22 transaction detail: offer answer, meeting, GPS check-in, completion and review. */
@@ -72,7 +75,8 @@ class TransactionDetailViewModel @Inject constructor(
     private val transactions: TransactionRepository,
     private val listings: ListingRepository,
     private val locationTracker: LocationTracker,
-    private val checkInReceipts: CheckInReceiptStorage
+    private val checkInReceipts: CheckInReceiptStorage,
+    private val moderation: ModerationRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TransactionDetailUiState())
@@ -115,6 +119,7 @@ class TransactionDetailViewModel @Inject constructor(
                     it.copy(
                         loading = false,
                         detail = new,
+                        sellerRefund = it.sellerRefund.takeIf { old?.summary?.id == new.summary.id },
                         message = changeNotice ?: it.message,
                         canReportNoShow = canReportNoShow(new, Instant.now()),
                         checkIn = if (old?.currentAppointment?.id != new.currentAppointment?.id) {
@@ -126,6 +131,12 @@ class TransactionDetailViewModel @Inject constructor(
                 }
                 refreshCheckInState(new)
                 if (new.summary.status == TransactionStatus.COMPLETED) loadReview()
+                if (new.summary.status in setOf(TransactionStatus.COMPLETED, TransactionStatus.CANCELLED)) {
+                    val refund = moderation.sellerRefundForTrade(id)
+                    if (refund is AppResult.Success) _uiState.update {
+                        if (it.detail?.summary?.id == id) it.copy(sellerRefund = refund.data) else it
+                    }
+                }
             }
             is AppResult.Error -> _uiState.update {
                 if (initial) it.copy(loading = false, loadError = formatTransactionError(result.error)) else it
@@ -169,8 +180,14 @@ class TransactionDetailViewModel @Inject constructor(
             val savedAt = checkInReceipts.find(appointment.id, detail.summary.role)
             updateCheckIn(appointment.id) { it.copy(myCheckInAt = it.myCheckInAt ?: savedAt) }
         }
-        val state = transactions.checkInStatus(appointment.id)
-        if (state is AppResult.Success) updateCheckIn(appointment.id) { it.copy(state = state.data) }
+        val progress = transactions.checkInStatus(appointment.id)
+        if (progress is AppResult.Success) {
+            val receipt = progress.data.myRecordedAt
+            updateCheckIn(appointment.id) {
+                it.copy(state = progress.data.state, myCheckInAt = receipt ?: it.myCheckInAt)
+            }
+            if (receipt != null) checkInReceipts.save(appointment.id, detail.summary.role, receipt)
+        }
     }
 
     /** Skips the update when another meeting replaced [appointmentId] in the meantime. */

@@ -27,6 +27,7 @@ import vn.edu.uit.nearby.data.remote.model.TransactionVersionRequest
 import vn.edu.uit.nearby.di.IoDispatcher
 import vn.edu.uit.nearby.domain.model.Appointment
 import vn.edu.uit.nearby.domain.model.CheckInFix
+import vn.edu.uit.nearby.domain.model.CheckInProgress
 import vn.edu.uit.nearby.domain.model.CheckInState
 import vn.edu.uit.nearby.domain.model.MeetingPoint
 import vn.edu.uit.nearby.domain.model.MyReview
@@ -153,7 +154,8 @@ class TransactionRepositoryImpl @Inject constructor(
     }
 
     override suspend fun checkInStatus(appointmentId: String) = safeCall {
-        CheckInState.fromApi(api.checkInStatus(appointmentId).status)
+        val progress = api.checkInStatus(appointmentId)
+        CheckInProgress(CheckInState.fromApi(progress.status), progress.myRecordedAt)
     }
 
     override suspend fun reviewTags() = safeCall { api.reviewTags().map { it.toDomain() } }

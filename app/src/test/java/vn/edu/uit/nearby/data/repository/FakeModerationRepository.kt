@@ -1,6 +1,7 @@
 package vn.edu.uit.nearby.data.repository
 
 import vn.edu.uit.nearby.core.common.AppResult
+import vn.edu.uit.nearby.core.common.DomainError
 import vn.edu.uit.nearby.domain.model.Dispute
 import vn.edu.uit.nearby.domain.model.DisputeInput
 import vn.edu.uit.nearby.domain.model.MyReport
@@ -9,6 +10,7 @@ import vn.edu.uit.nearby.domain.model.ReportInput
 import vn.edu.uit.nearby.domain.model.ReportReason
 import vn.edu.uit.nearby.domain.model.ReportTarget
 import vn.edu.uit.nearby.domain.model.Sanction
+import vn.edu.uit.nearby.domain.model.SellerRefundMethod
 import vn.edu.uit.nearby.domain.repository.ModerationRepository
 
 class FakeModerationRepository : ModerationRepository {
@@ -29,6 +31,7 @@ class FakeModerationRepository : ModerationRepository {
     val opened = mutableListOf<DisputeInput>()
     val evidence = mutableListOf<Pair<String?, List<String>>>()
     val appeals = mutableListOf<Pair<String, String>>()
+    val refundProofs = mutableListOf<Pair<SellerRefundMethod, List<String>>>()
 
     override suspend fun reportReasons(target: ReportTarget) = reasons
     override suspend fun report(input: ReportInput) = reportResult.also { reports += input }
@@ -41,6 +44,19 @@ class FakeModerationRepository : ModerationRepository {
     override suspend fun addEvidence(disputeId: String, text: String?, photoIds: List<String>) =
         evidenceResult.also { evidence += text to photoIds }
     override suspend fun withdrawDispute(id: String) = withdrawResult.also { if (it is AppResult.Success) current = it }
+    override suspend fun sellerRefundForTrade(id: String) = AppResult.Error(DomainError.NotFound("SELLER_REFUND_NOT_FOUND", null))
+    override suspend fun sellerRefundQr(id: String) = AppResult.Error(DomainError.NotFound("SELLER_REFUND_NOT_FOUND", null))
+    override suspend fun sellerRefundSent(
+        id: String,
+        method: SellerRefundMethod,
+        imageIds: List<String>
+    ): AppResult.Error {
+        refundProofs += method to imageIds
+        return AppResult.Error(DomainError.NotFound("SELLER_REFUND_NOT_FOUND", null))
+    }
+    override suspend fun confirmSellerRefund(id: String) = AppResult.Error(DomainError.NotFound("SELLER_REFUND_NOT_FOUND", null))
+    override suspend fun contestSellerRefund(id: String, note: String) = AppResult.Error(DomainError.NotFound("SELLER_REFUND_NOT_FOUND", null))
+
     override suspend fun mySanctions() = sanctions
     override fun refusedSignInSanctionId() = refusedSanctionId
     override suspend fun sanction(id: String) = sanctionResult

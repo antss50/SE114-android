@@ -90,7 +90,8 @@ private fun PaymentSummaryDto.toDomain() = PaymentSummary(
     fee = fee,
     total = total,
     counterpartName = counterpartName,
-    createdAt = createdAt
+    createdAt = createdAt,
+    sellerRefundedAt = sellerRefundedAt
 )
 
 private fun PaymentDetailDto.toDomain() = PaymentDetail(

@@ -66,8 +66,30 @@ data class DisputeDto(
     val createdAt: String,
     val resolvedAt: String? = null,
     val withdrawnAt: String? = null,
-    val myEvidence: List<DisputeEvidenceDto> = emptyList()
+    val myEvidence: List<DisputeEvidenceDto> = emptyList(),
+    val sellerRefund: SellerRefundDto? = null
 )
+
+@Serializable
+data class SellerRefundDto(
+    val disputeId: String,
+    val status: String,
+    val amount: Long,
+    val role: String? = null,
+    val note: String,
+    val deadlineAt: String? = null,
+    val proofUrls: List<String> = emptyList(),
+    val method: String? = null
+)
+
+@Serializable
+data class SellerRefundQrDto(val qrPayload: String, val transferMemo: String)
+
+@Serializable
+data class SellerRefundSentRequest(val method: String, val imageIds: List<String>)
+
+@Serializable
+data class SellerRefundNoteRequest(val note: String)
 
 @Serializable
 data class DisputeEvidenceDto(

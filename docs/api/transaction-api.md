@@ -168,7 +168,7 @@ Either trading party can call `GET /appointments/{id}/check-ins/status` with the
 | `BOTH_NEAR_MEETING` | Each party's latest accepted fix is within 100 m of the scheduled point, and the two fixes are within 100 m of one another. Display “Đã check-in gần điểm hẹn”. |
 | `NO_MEETING_POINT` | The appointment has a place name only, so proximity cannot be checked. |
 
-The window uses the same inclusive opening and exclusive closing times as W09. The app can refresh this status after check-in or when it returns to the appointment. The API returns the same result to both parties, without coordinates or distances. It returns `404 APPOINTMENT_NOT_FOUND` to other users and `409` when the appointment or transaction state prevents checking the result. A successful proximity check records attendance near the point only. Completing a trade is a separate action.
+The window uses the same inclusive opening and exclusive closing times as W09. The app can refresh this status after check-in or when it returns to the appointment. Both parties receive the same shared status. If the caller has a retained check-in, every status can include their latest own receipt time as optional `myRecordedAt`. Coordinates, distances and the other party’s receipt are private. It returns `404 APPOINTMENT_NOT_FOUND` to other users and `409` when the appointment or transaction state prevents checking the result. A successful proximity check records attendance near the point only. Completing a trade is a separate action.
 
 ## Domain events and module public API
 

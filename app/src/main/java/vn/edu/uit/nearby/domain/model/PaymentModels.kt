@@ -50,7 +50,8 @@ data class PaymentSummary(
     val fee: Long,
     val total: Long,
     val counterpartName: String,
-    val createdAt: String
+    val createdAt: String,
+    val sellerRefundedAt: String? = null
 )
 
 data class PaymentDetail(

@@ -9,6 +9,9 @@ import vn.edu.uit.nearby.domain.model.ReportInput
 import vn.edu.uit.nearby.domain.model.ReportReason
 import vn.edu.uit.nearby.domain.model.ReportTarget
 import vn.edu.uit.nearby.domain.model.Sanction
+import vn.edu.uit.nearby.domain.model.SellerRefund
+import vn.edu.uit.nearby.domain.model.SellerRefundMethod
+import vn.edu.uit.nearby.domain.model.SellerRefundQr
 
 interface ModerationRepository {
     suspend fun reportReasons(target: ReportTarget): AppResult<List<ReportReason>>
@@ -23,6 +26,12 @@ interface ModerationRepository {
     suspend fun dispute(id: String): AppResult<Dispute>
     suspend fun addEvidence(disputeId: String, text: String?, photoIds: List<String>): AppResult<Unit>
     suspend fun withdrawDispute(id: String): AppResult<Dispute>
+
+    suspend fun sellerRefundForTrade(id: String): AppResult<SellerRefund>
+    suspend fun sellerRefundQr(id: String): AppResult<SellerRefundQr>
+    suspend fun sellerRefundSent(id: String, method: SellerRefundMethod, imageIds: List<String>): AppResult<SellerRefund>
+    suspend fun confirmSellerRefund(id: String): AppResult<SellerRefund>
+    suspend fun contestSellerRefund(id: String, note: String): AppResult<SellerRefund>
 
     suspend fun mySanctions(): AppResult<List<Sanction>>
 

@@ -4804,6 +4804,273 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /api/v1/disputes/seller-refund:
+    get:
+      tags: ["Disputes"]
+      operationId: getSellerRefundByTrade
+      parameters:
+      - name: transactionId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: Seller refund state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefundView"
+        "403":
+          description: Wrong party or insufficient staff permission
+        "404":
+          description: SELLER_REFUND_NOT_FOUND
+        "409":
+          description: SELLER_REFUND_STATUS_CONFLICT, SELLER_REFUND_ACCOUNT_REQUIRED or VERSION_CONFLICT
+  /api/v1/disputes/{disputeId}/seller-refund/qr:
+    get:
+      tags: ["Disputes"]
+      operationId: getSellerRefundQr
+      parameters:
+      - name: disputeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: Seller refund VietQR for the seller
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefundQr"
+        "403":
+          description: Wrong party or insufficient staff permission
+        "404":
+          description: SELLER_REFUND_NOT_FOUND
+        "409":
+          description: SELLER_REFUND_STATUS_CONFLICT, SELLER_REFUND_ACCOUNT_REQUIRED or VERSION_CONFLICT
+  /api/v1/disputes/{disputeId}/seller-refund/sent:
+    post:
+      tags: ["Disputes"]
+      operationId: markSellerRefundSent
+      parameters:
+      - name: disputeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [method, imageIds]
+              properties:
+                method:
+                  type: string
+                  enum: [CASH, BANK_TRANSFER_QR]
+                imageIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 3
+                  items:
+                    type: string
+                    format: uuid
+      responses:
+        "200":
+          description: Seller refund state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefundView"
+        "403":
+          description: Wrong party or insufficient staff permission
+        "404":
+          description: SELLER_REFUND_NOT_FOUND
+        "409":
+          description: SELLER_REFUND_STATUS_CONFLICT, SELLER_REFUND_ACCOUNT_REQUIRED or VERSION_CONFLICT
+  /api/v1/disputes/{disputeId}/seller-refund/confirm:
+    post:
+      tags: ["Disputes"]
+      operationId: confirmSellerRefund
+      parameters:
+      - name: disputeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: Seller refund state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefundView"
+        "403":
+          description: Wrong party or insufficient staff permission
+        "404":
+          description: SELLER_REFUND_NOT_FOUND
+        "409":
+          description: SELLER_REFUND_STATUS_CONFLICT, SELLER_REFUND_ACCOUNT_REQUIRED or VERSION_CONFLICT
+  /api/v1/disputes/{disputeId}/seller-refund/not-received:
+    post:
+      tags: ["Disputes"]
+      operationId: contestSellerRefund
+      parameters:
+      - name: disputeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note]
+              properties:
+                note:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+      responses:
+        "200":
+          description: Seller refund state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefundView"
+        "403":
+          description: Wrong party or insufficient staff permission
+        "404":
+          description: SELLER_REFUND_NOT_FOUND
+        "409":
+          description: SELLER_REFUND_STATUS_CONFLICT, SELLER_REFUND_ACCOUNT_REQUIRED or VERSION_CONFLICT
+  /api/v1/admin/disputes/{disputeId}/seller-refund/extend:
+    post:
+      tags: ["Admin: disputes"]
+      operationId: extendSellerRefund
+      parameters:
+      - name: disputeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, note]
+              properties:
+                version:
+                  type: integer
+                  format: int64
+                note:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+      responses:
+        "200":
+          description: Seller refund state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefundView"
+        "403":
+          description: Wrong party or insufficient staff permission
+        "404":
+          description: SELLER_REFUND_NOT_FOUND
+        "409":
+          description: SELLER_REFUND_STATUS_CONFLICT, SELLER_REFUND_ACCOUNT_REQUIRED or VERSION_CONFLICT
+  /api/v1/admin/disputes/{disputeId}/seller-refund/complete:
+    post:
+      tags: ["Admin: disputes"]
+      operationId: completeSellerRefund
+      parameters:
+      - name: disputeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, note]
+              properties:
+                version:
+                  type: integer
+                  format: int64
+                note:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+      responses:
+        "200":
+          description: Seller refund state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefundView"
+        "403":
+          description: Wrong party or insufficient staff permission
+        "404":
+          description: SELLER_REFUND_NOT_FOUND
+        "409":
+          description: SELLER_REFUND_STATUS_CONFLICT, SELLER_REFUND_ACCOUNT_REQUIRED or VERSION_CONFLICT
+  /api/v1/admin/disputes/{disputeId}/seller-refund/close:
+    post:
+      tags: ["Admin: disputes"]
+      operationId: closeSellerRefund
+      parameters:
+      - name: disputeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, note]
+              properties:
+                version:
+                  type: integer
+                  format: int64
+                note:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+      responses:
+        "200":
+          description: Seller refund state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefundView"
+        "403":
+          description: Wrong party or insufficient staff permission
+        "404":
+          description: SELLER_REFUND_NOT_FOUND
+        "409":
+          description: SELLER_REFUND_STATUS_CONFLICT, SELLER_REFUND_ACCOUNT_REQUIRED or VERSION_CONFLICT
   /api/v1/admin/disputes/{disputeId}/resolution:
     post:
       tags:
@@ -4851,7 +5118,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: "DISPUTE_STATUS_CONFLICT: not IN_REVIEW or a proposal waits\
+          description: "NO_HELD_MONEY or DISPUTE_STATUS_CONFLICT: not IN_REVIEW or a proposal waits\
             \ | PAYMENT_ALREADY_RELEASED: REFUND after release (E3) | VERSION_CONFLICT"
           content:
             application/problem+json:
@@ -7362,6 +7629,11 @@ paths:
         required: false
         schema:
           type: boolean
+      - name: refundNeedsReview
+        in: query
+        required: false
+        schema:
+          type: boolean
       - name: cursor
         in: query
         required: false
@@ -8482,6 +8754,10 @@ components:
         status:
           type: string
           enum: [WAITING, OUTSIDE_RANGE, BOTH_NEAR_MEETING, NO_MEETING_POINT]
+        myRecordedAt:
+          type: string
+          format: date-time
+          description: Latest accepted check-in time for the authenticated party only, when available.
     AppointmentView:
       type: object
       properties:
@@ -9094,6 +9370,9 @@ components:
         createdAt:
           type: string
           format: date-time
+        sellerRefundedAt:
+          type: string
+          format: date-time
     PaymentPayoutInfo:
       type: object
       properties:
@@ -9432,6 +9711,8 @@ components:
             enum:
             - REFUND
             - RELEASE
+            - SELLER_REFUND
+            - CANCEL_TRADE
             - RESTORE_SCORE
             - HIDE_REVIEW
             - APPLY_PENALTY
@@ -9450,6 +9731,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/EvidenceView"
+        sellerRefund:
+          $ref: "#/components/schemas/RefundView"
     AddDisputeEvidenceRequest:
       type: object
       properties:
@@ -10498,6 +10781,8 @@ components:
             enum:
             - REFUND
             - RELEASE
+            - SELLER_REFUND
+            - CANCEL_TRADE
             - RESTORE_SCORE
             - HIDE_REVIEW
             - APPLY_PENALTY
@@ -10507,9 +10792,75 @@ components:
           type: string
           maxLength: 1000
           minLength: 0
+        paymentVerified:
+          type: boolean
+          description: Required for direct repayment when the system has no confirmation of the original payment.
       required:
       - outcome
       - version
+    SettlementOptions:
+      type: object
+      required: [actions, sellerRefundNeedsVerification]
+      properties:
+        actions:
+          type: array
+          items:
+            type: string
+            enum: [REFUND, RELEASE, SELLER_REFUND, CANCEL_TRADE]
+        sellerRefundNeedsVerification:
+          type: boolean
+    RefundView:
+      type: object
+      required: [disputeId, status, amount, note, extended, version, proofUrls]
+      properties:
+        disputeId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [WAITING_ACCOUNT, REQUESTED, SENT, ESCALATED, COMPLETED, CLOSED]
+        amount:
+          type: integer
+          format: int64
+        role:
+          type: string
+          enum: [BUYER, SELLER]
+        method:
+          type: string
+          enum: [CASH, BANK_TRANSFER_QR]
+        note:
+          type: string
+        deadlineAt:
+          type: string
+          format: date-time
+        sentAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+        notReceivedNote:
+          type: string
+        extended:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+        proofUrls:
+          type: array
+          items:
+            type: string
+    RefundQr:
+      type: object
+      required: [qrPayload, transferMemo, amount]
+      properties:
+        qrPayload:
+          type: string
+        transferMemo:
+          type: string
+        amount:
+          type: integer
+          format: int64
     AdminDisputeView:
       type: object
       properties:
@@ -10569,6 +10920,8 @@ components:
             enum:
             - REFUND
             - RELEASE
+            - SELLER_REFUND
+            - CANCEL_TRADE
             - RESTORE_SCORE
             - HIDE_REVIEW
             - APPLY_PENALTY
@@ -10602,6 +10955,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/EvidenceView"
+        sellerRefund:
+          $ref: "#/components/schemas/RefundView"
+        settlementOptions:
+          $ref: "#/components/schemas/SettlementOptions"
     PaymentSummary:
       type: object
       properties:

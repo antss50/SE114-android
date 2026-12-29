@@ -190,3 +190,10 @@ Gợi ý theo vai trò trong proposal:
 - Rẽ nhánh lỗi theo `code`, không theo `detail`.
 - Có test ViewModel cho trạng thái tải, thành công và từng mã lỗi trong bảng luồng.
 - Không log token, OTP, mật khẩu hay tọa độ chính xác.
+
+
+## Sửa hiển thị check-in và hoàn tiền khiếu nại
+
+- Chi tiết giao dịch đọc giờ check-in của chính người dùng từ API. Dữ liệu lưu trên máy vẫn hỗ trợ backend cũ.
+- Android và Admin Web hiển thị yêu cầu người bán hoàn tiền mặt hoặc VietQR, có hạn trả, chứng từ và trạng thái riêng.
+  Admin xử lý yêu cầu quá hạn hoặc bị người mua báo chưa nhận. Lịch sử VietQR có dấu mốc người bán đã hoàn tiền.

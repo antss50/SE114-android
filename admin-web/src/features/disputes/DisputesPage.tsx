@@ -8,6 +8,7 @@ import type {
   DisputeStatus,
   DisputeType,
   EvidenceView,
+  SellerRefund,
 } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { DataTable, type Column } from '@/components/DataTable';
@@ -43,9 +44,10 @@ import {
   disputesApi,
   MAX_IMAGE_BYTES,
   type DisputeFilters,
+  type SellerRefundReview,
 } from './api';
 import {
-  actionsForType,
+  actionsForDispute,
   approvalBlock,
   hasHeldMoney,
   isClosed,
@@ -73,13 +75,17 @@ export function DisputesPage() {
   const { can } = useAuth();
   const canDecide = can('DISPUTES_DECIDE');
   const canApproveMoney = can('DISPUTES_APPROVE_MONEY');
-  const [filters, setFilters] = useUrlFilters(['tab', 'status', 'type'] as const);
+  const [filters, setFilters] = useUrlFilters(['tab', 'status', 'type', 'refund'] as const);
   // Finance sees "Chờ duyệt" first.
   const tab = filters.tab || (canApproveMoney && !canDecide ? 'awaiting' : 'queue');
   const query: DisputeFilters =
     tab === 'awaiting'
       ? { awaitingApproval: true }
-      : { status: filters.status || undefined, type: filters.type || undefined };
+      : {
+          status: filters.status || undefined,
+          type: filters.type || undefined,
+          refundNeedsReview: filters.refund === 'review' || undefined,
+        };
 
   const list = useCursorList(
     disputeKeys.list(query),
@@ -135,6 +141,11 @@ export function DisputesPage() {
         <span className="flex flex-wrap gap-1">
           <DisputeStatusBadge status={d.status} />
           {d.proposal && !isClosed(d) && <Badge tone="info">{vi.disputes.proposal}</Badge>}
+          {d.sellerRefund && (
+            <Badge tone={d.sellerRefund.status === 'ESCALATED' ? 'warning' : 'info'}>
+              {vi.disputes.sellerRefund.statuses[d.sellerRefund.status]}
+            </Badge>
+          )}
         </span>
       ),
     },
@@ -153,6 +164,15 @@ export function DisputesPage() {
       </Tabs>
       {tab === 'queue' && (
         <div className="mb-4 flex flex-col gap-3 sm:flex-row">
+          <label className="flex items-center gap-2 self-end pb-2 text-sm">
+            <Checkbox
+              checked={filters.refund === 'review'}
+              onCheckedChange={(checked) =>
+                setFilters({ refund: checked === true ? 'review' : '' })
+              }
+            />
+            {vi.disputes.sellerRefund.needsReview}
+          </label>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="d-status">{vi.common.status}</Label>
             <Select
@@ -508,6 +528,10 @@ function DisputeDetail({ disputeId }: { disputeId: string }) {
         </Card>
       </div>
 
+      {d.sellerRefund && (
+        <SellerRefundCard refund={d.sellerRefund} canReview={canDecide && !party} />
+      )}
+
       {canDecide && !closed && (
         <div className="sticky bottom-0 z-10 flex flex-wrap gap-2 rounded-lg border bg-background/95 p-3 shadow-sm backdrop-blur">
           <Button variant="outline" onClick={() => setTranscriptOpen(true)}>
@@ -749,6 +773,79 @@ function EvidenceDialog({
   );
 }
 
+function SellerRefundCard({ refund, canReview }: { refund: SellerRefund; canReview: boolean }) {
+  const labels = vi.disputes.sellerRefund;
+  const [action, setAction] = useState<SellerRefundReview | null>(null);
+  const mutation = useAdminCommand({
+    mutationFn: ({ operation, note }: { operation: SellerRefundReview; note: string }) =>
+      disputesApi.reviewSellerRefund(refund.disputeId, operation, refund.version, note),
+    invalidate: [['disputes'], disputeKeys.detail(refund.disputeId)],
+    onSuccess: () => setAction(null),
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{labels.title}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <Fields
+          items={[
+            [vi.common.status, labels.statuses[refund.status]],
+            [vi.finance.columns.amount, <Money key="a" amount={refund.amount} />],
+            [labels.deadline, <DateTime key="d" value={refund.deadlineAt} />],
+            [vi.common.note, refund.note],
+            ...(refund.notReceivedNote
+              ? [[labels.notReceived, refund.notReceivedNote] as [string, string]]
+              : []),
+          ]}
+        />
+        {!!refund.proofUrls.length && (
+          <div className="flex flex-wrap gap-2" aria-label={labels.proof}>
+            {refund.proofUrls.map((url) => (
+              <a key={url} href={url} target="_blank" rel="noreferrer">
+                <img
+                  className="h-24 w-24 rounded border object-cover"
+                  src={url}
+                  alt={labels.proof}
+                />
+              </a>
+            ))}
+          </div>
+        )}
+        {canReview && refund.status === 'ESCALATED' && (
+          <div className="flex flex-wrap gap-2">
+            {(['extend', 'complete', 'close'] as const).map(
+              (value) =>
+                (value !== 'extend' || !refund.extended) && (
+                  <Button key={value} variant="outline" onClick={() => setAction(value)}>
+                    {labels.review[value]}
+                  </Button>
+                ),
+            )}
+          </div>
+        )}
+        <ReasonDialog
+          open={action !== null}
+          onOpenChange={(open) => {
+            if (!open) {
+              setAction(null);
+              mutation.reset();
+            }
+          }}
+          title={action ? labels.review[action] : labels.title}
+          confirmLabel={action ? labels.review[action] : labels.title}
+          pending={mutation.isPending}
+          error={mutation.error}
+          onSubmit={(note) => {
+            if (action) mutation.mutate({ operation: action, note });
+          }}
+        />
+      </CardContent>
+    </Card>
+  );
+}
+
 function ResolutionDialog({
   open,
   onOpenChange,
@@ -762,8 +859,10 @@ function ResolutionDialog({
   const [actions, setActions] = useState<DisputeAction[]>([]);
   const [note, setNote] = useState('');
   const [touched, setTouched] = useState(false);
+  const [paymentVerified, setPaymentVerified] = useState(false);
   useEffect(() => {
     if (open) {
+      setPaymentVerified(false);
       setOutcome('UPHELD');
       setActions([]);
       setNote('');
@@ -771,8 +870,11 @@ function ResolutionDialog({
     }
   }, [open]);
 
-  const available = actionsForType(dispute.type);
+  const available = actionsForDispute(dispute, outcome === 'UPHELD');
   const problems = validateActions(dispute.type, actions);
+  const needsVerification =
+    actions.includes('SELLER_REFUND') &&
+    dispute.settlementOptions?.sellerRefundNeedsVerification === true;
   const hasMoney = actions.some(isMoneyAction);
   const id = dispute.id ?? '';
   const mutation = useAdminCommand({
@@ -782,6 +884,7 @@ function ResolutionDialog({
         outcome,
         actions,
         note: note.trim(),
+        ...(needsVerification ? { paymentVerified } : {}),
       }),
     invalidate: [['disputes'], disputeKeys.detail(id)],
     success: () => (hasMoney ? vi.disputes.proposalSent : vi.disputes.resolved),
@@ -796,7 +899,7 @@ function ResolutionDialog({
           onSubmit={(e) => {
             e.preventDefault();
             setTouched(true);
-            if (!note.trim() || problems.length) return;
+            if (!note.trim() || problems.length || (needsVerification && !paymentVerified)) return;
             mutation.mutate(undefined);
           }}
         >
@@ -815,7 +918,14 @@ function ResolutionDialog({
                     type="radio"
                     name="d-outcome"
                     checked={outcome === o}
-                    onChange={() => setOutcome(o)}
+                    onChange={() => {
+                      setOutcome(o);
+                      setActions((old) =>
+                        old.filter((action) =>
+                          actionsForDispute(dispute, o === 'UPHELD').includes(action),
+                        ),
+                      );
+                    }}
                   />
                   {vi.disputes.outcomes[o]}
                 </label>
@@ -844,6 +954,15 @@ function ResolutionDialog({
                 </div>
               );
             })}
+            {needsVerification && (
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={paymentVerified}
+                  onCheckedChange={(value) => setPaymentVerified(value === true)}
+                />
+                {vi.disputes.sellerRefund.verified}
+              </label>
+            )}
             {problems.map((p) => (
               <p key={p} className="text-xs font-medium text-destructive" role="alert">
                 {vi.disputes.actionRules[p]}
@@ -873,7 +992,11 @@ function ResolutionDialog({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {vi.common.cancel}
             </Button>
-            <Button type="submit" loading={mutation.isPending} disabled={problems.length > 0}>
+            <Button
+              type="submit"
+              loading={mutation.isPending}
+              disabled={problems.length > 0 || (needsVerification && !paymentVerified)}
+            >
               {vi.disputes.decide}
             </Button>
           </DialogFooter>

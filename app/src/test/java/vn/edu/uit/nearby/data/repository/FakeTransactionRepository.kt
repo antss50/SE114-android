@@ -4,6 +4,7 @@ import vn.edu.uit.nearby.core.common.AppResult
 import vn.edu.uit.nearby.core.storage.CheckInReceiptStorage
 import vn.edu.uit.nearby.domain.model.Appointment
 import vn.edu.uit.nearby.domain.model.CheckInFix
+import vn.edu.uit.nearby.domain.model.CheckInProgress
 import vn.edu.uit.nearby.domain.model.CheckInState
 import vn.edu.uit.nearby.domain.model.MeetingPoint
 import vn.edu.uit.nearby.domain.model.ReviewContext
@@ -34,7 +35,7 @@ class FakeTransactionRepository : TransactionRepository {
     var commandResult: AppResult<TransactionDetail> = AppResult.Success(detail())
     var meetingResult: AppResult<Unit> = AppResult.Success(Unit)
     var checkInResult: AppResult<String> = AppResult.Success("2026-12-27T03:00:00Z")
-    var checkInStateResult: AppResult<CheckInState> = AppResult.Success(CheckInState.WAITING)
+    var checkInStateResult: AppResult<CheckInProgress> = AppResult.Success(CheckInProgress(CheckInState.WAITING))
     var tagsResult: AppResult<List<ReviewTag>> = AppResult.Success(emptyList())
     var reviewContextResult: AppResult<ReviewContext> =
         AppResult.Success(ReviewContext("COMPLETED", TradeRole.BUYER, "Minh", 10, true, null, null))

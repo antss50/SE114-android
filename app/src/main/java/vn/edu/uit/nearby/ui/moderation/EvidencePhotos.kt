@@ -92,7 +92,8 @@ internal fun EvidencePhotoPicker(
     max: Int,
     onAdd: (previewUri: String, contentType: String?, bytes: ByteArray?) -> Unit,
     onRetry: (String) -> Unit,
-    onRemove: (String) -> Unit
+    onRemove: (String) -> Unit,
+    required: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -107,7 +108,8 @@ internal fun EvidencePhotoPicker(
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Ảnh bằng chứng (không bắt buộc, tối đa $max ảnh)", style = MaterialTheme.typography.labelLarge)
+        val label = if (required) "Ảnh chứng từ (bắt buộc, 1–$max ảnh)" else "Ảnh bằng chứng (không bắt buộc, tối đa $max ảnh)"
+        Text(label, style = MaterialTheme.typography.labelLarge)
         if (drafts.isNotEmpty()) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(drafts, key = { it.localId }) { draft ->

@@ -38,6 +38,7 @@ export type AppealStatus = NonNullable<AppealView['status']>;
 export type AppealDetail = S['AppealDetail'];
 
 export type AdminDisputeView = S['AdminDisputeView'];
+export type SellerRefund = S['RefundView'];
 export type DisputeStatus = NonNullable<AdminDisputeView['status']>;
 export type DisputeType = NonNullable<AdminDisputeView['type']>;
 export type DisputeAction = NonNullable<S['DisputeResolutionRequest']['actions']>[number];

@@ -29,6 +29,8 @@ import vn.edu.uit.nearby.domain.model.MyReport
 import vn.edu.uit.nearby.domain.model.Page
 import vn.edu.uit.nearby.domain.model.ReportInput
 import vn.edu.uit.nearby.domain.model.ReportTarget
+import vn.edu.uit.nearby.domain.model.SellerRefund
+import vn.edu.uit.nearby.domain.model.SellerRefundMethod
 import vn.edu.uit.nearby.domain.usecase.auth.ObserveCachedProfileUseCase
 import java.time.Instant
 
@@ -46,6 +48,29 @@ class ModerationViewModelsTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun detailViewModel() = DisputeDetailViewModel(repo, ObserveCachedProfileUseCase(auth))
+
+    @Test
+    fun `seller refund requires separate proof of repayment`() = runTest(dispatcher) {
+        repo.current = AppResult.Success(dispute(status = "RESOLVED_UPHELD").copy(
+            sellerRefund = SellerRefund("d1", "WAITING_ACCOUNT", 50_000, "SELLER", "Hoàn tiền")
+        ))
+        val viewModel = detailViewModel()
+        viewModel.load("d1")
+        viewModel.photos.add("content://old", "image/png", ByteArray(1))
+        runCurrent()
+
+        viewModel.sendRefund(SellerRefundMethod.CASH)
+        runCurrent()
+        assertTrue(repo.refundProofs.isEmpty())
+
+        repo.uploadResult = AppResult.Success("repayment-photo")
+        viewModel.refundPhotos.add("content://repayment", "image/png", ByteArray(1))
+        runCurrent()
+        viewModel.sendRefund(SellerRefundMethod.CASH)
+        runCurrent()
+
+        assertEquals(listOf(SellerRefundMethod.CASH to listOf("repayment-photo")), repo.refundProofs)
+    }
 
     @Test
     fun `sends a report with its photo`() = runTest(dispatcher) {

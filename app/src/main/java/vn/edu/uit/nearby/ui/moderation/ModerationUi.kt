@@ -40,7 +40,9 @@ internal fun disputeStatusLabel(status: String): String = when (status) {
 }
 
 internal fun disputeActionLabel(action: String): String? = when (action) {
-    "REFUND" -> "Hoàn tiền cho người mua"
+    "REFUND" -> "Hoàn tiền cho người mua qua Safe Payment"
+    "SELLER_REFUND" -> "Yêu cầu người bán hoàn tiền"
+    "CANCEL_TRADE" -> "Hủy giao dịch chưa thanh toán"
     "RELEASE" -> "Chuyển tiền cho người bán"
     "RESTORE_SCORE" -> "Khôi phục điểm uy tín"
     "HIDE_REVIEW" -> "Ẩn đánh giá"
@@ -103,6 +105,7 @@ internal fun formatModerationError(error: DomainError): String = when (error) {
     DomainError.DisputeOpen -> "Đã có khiếu nại đang mở về việc này. Xem ở Hồ sơ, mục Khiếu nại của tôi."
     is DomainError.NotFound -> when (error.code) {
         "DISPUTE_NOT_FOUND" -> "Không tìm thấy khiếu nại này."
+        "SELLER_REFUND_NOT_FOUND" -> "Không tìm thấy yêu cầu hoàn tiền."
         "SANCTION_NOT_FOUND" -> "Không tìm thấy quyết định xử phạt này."
         "IMAGE_NOT_FOUND" -> "Ảnh không còn trên máy chủ. Hãy chọn lại ảnh."
         else -> "Nội dung không còn tồn tại."
@@ -111,6 +114,8 @@ internal fun formatModerationError(error: DomainError): String = when (error) {
         "REPORT_DUPLICATE" -> "Bạn đã báo cáo nội dung này trong 24 giờ qua."
         "DISPUTE_WINDOW_CLOSED" -> "Đã quá hạn khiếu nại."
         "DISPUTE_STATUS_CONFLICT" -> "Khiếu nại vừa thay đổi trạng thái nên không làm được thao tác này."
+        "SELLER_REFUND_STATUS_CONFLICT" -> "Yêu cầu hoàn tiền vừa thay đổi. Hãy tải lại."
+        "SELLER_REFUND_ACCOUNT_REQUIRED" -> "Người mua chưa thêm tài khoản nhận tiền."
         "APPEAL_EXISTS" -> "Bạn đã kháng nghị quyết định này rồi."
         "APPEAL_WINDOW_CLOSED" -> "Đã quá hạn kháng nghị."
         "SANCTION_STATUS_CONFLICT" -> "Quyết định này không còn hiệu lực nên không cần kháng nghị."

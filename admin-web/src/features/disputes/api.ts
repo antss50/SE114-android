@@ -5,6 +5,7 @@ import type {
   CursorPage,
   DisputeResolutionRequest,
   EvidenceImageView,
+  SellerRefund,
   TranscriptLine,
   UploadTicket,
 } from '@/api/types';
@@ -13,6 +14,7 @@ export interface DisputeFilters {
   status?: string;
   type?: string;
   awaitingApproval?: boolean;
+  refundNeedsReview?: boolean;
 }
 
 export const disputeKeys = {
@@ -23,7 +25,11 @@ export const disputeKeys = {
 export const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const MAX_IMAGE_BYTES = 5_242_880;
 
+export type SellerRefundReview = 'extend' | 'complete' | 'close';
+
 export const disputesApi = {
+  reviewSellerRefund: (id: string, action: SellerRefundReview, version: number, note: string) =>
+    api.post<SellerRefund>('/admin/disputes/' + id + '/seller-refund/' + action, { version, note }),
   list: (f: DisputeFilters & { cursor?: string }, signal?: AbortSignal) =>
     api.get<CursorPage<AdminDisputeView>>('/admin/disputes', { ...f, limit: 20 }, signal),
   detail: (id: string, signal?: AbortSignal) =>

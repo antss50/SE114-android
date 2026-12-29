@@ -57,12 +57,33 @@ data class Dispute(
     val resolutionNote: String?,
     val createdAt: String,
     val endedAt: String?,
-    val myEvidence: List<DisputeEvidence>
+    val myEvidence: List<DisputeEvidence>,
+    val sellerRefund: SellerRefund? = null
 ) {
     val acceptsEvidence: Boolean get() = status == DisputeStatus.OPEN || status == DisputeStatus.IN_REVIEW
 
     fun canWithdraw(userId: String?): Boolean = status == DisputeStatus.OPEN && raisedBy == userId
 }
+
+data class SellerRefund(
+    val disputeId: String,
+    val status: String,
+    val amount: Long,
+    val role: String?,
+    val note: String,
+    val deadlineAt: String? = null,
+    val proofUrls: List<String> = emptyList(),
+    val method: String? = null
+) {
+    val canSend: Boolean get() = role == "SELLER" && status in setOf("WAITING_ACCOUNT", "REQUESTED", "ESCALATED")
+    val canShowQr: Boolean get() = canSend && status != "WAITING_ACCOUNT"
+    val canRespond: Boolean get() = role == "BUYER" && status == "SENT"
+    val needsReceivingAccount: Boolean get() = role == "BUYER" && status == "WAITING_ACCOUNT"
+}
+
+enum class SellerRefundMethod { CASH, BANK_TRANSFER_QR }
+
+data class SellerRefundQr(val payload: String, val memo: String)
 
 data class DisputeEvidence(val id: String, val text: String?, val imageUrl: String?, val createdAt: String)
 
