@@ -16,10 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.SwapHoriz
@@ -177,7 +175,7 @@ internal fun TrustScoreCard(
                 }
             }
 
-            // 2x2 metrics grid
+            // Metrics
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -197,42 +195,6 @@ internal fun TrustScoreCard(
                         label = "Đánh giá",
                         value = reputation?.takeIf { it.reviewCount > 0 }?.reviewCount?.toString() ?: "—",
                         caption = if ((reputation?.reviewCount ?: 0) > 0) "Đánh giá đã công bố" else "Chưa có đánh giá",
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    TrustMetricTile(
-                        icon = Icons.Outlined.PhoneAndroid,
-                        iconTint = NearbyColors.DeepPine,
-                        label = "Số điện thoại",
-                        value = if (profile.phoneVerified) "Đã xác minh" else "Chưa xác minh",
-                        caption = if (profile.phoneVerified) "Tài khoản chính chủ" else "Cần xác minh SĐT",
-                        modifier = Modifier.weight(1f)
-                    )
-                    val emailValue = when {
-                        profile.email.isNullOrBlank() -> "Chưa liên kết"
-                        profile.emailVerified -> "Đã xác minh"
-                        else -> "Chờ xác minh"
-                    }
-                    val emailCaption = when {
-                        profile.email.isNullOrBlank() -> "Thêm để bảo vệ tài khoản"
-                        profile.emailVerified -> "Hỗ trợ khôi phục nhanh"
-                        else -> "Kiểm tra hộp thư đến"
-                    }
-                    TrustMetricTile(
-                        icon = Icons.Outlined.Email,
-                        iconTint = if (profile.emailVerified) {
-                            NearbyColors.DeepPine
-                        } else {
-                            NearbyColors.WarmAmber
-                        },
-                        label = "Email",
-                        value = emailValue,
-                        caption = emailCaption,
                         modifier = Modifier.weight(1f)
                     )
                 }

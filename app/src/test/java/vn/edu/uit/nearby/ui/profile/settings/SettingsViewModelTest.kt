@@ -11,7 +11,6 @@ import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -26,7 +25,6 @@ import vn.edu.uit.nearby.domain.usecase.account.GetLocationConsentUseCase
 import vn.edu.uit.nearby.domain.usecase.account.GrantLocationConsentUseCase
 import vn.edu.uit.nearby.domain.usecase.account.ResendEmailVerificationUseCase
 import vn.edu.uit.nearby.domain.usecase.account.SetPushMarketingConsentUseCase
-import vn.edu.uit.nearby.domain.usecase.account.UpdateEmailUseCase
 import vn.edu.uit.nearby.domain.usecase.account.VerifyEmailUseCase
 import vn.edu.uit.nearby.domain.usecase.account.WithdrawLocationConsentUseCase
 import vn.edu.uit.nearby.domain.usecase.auth.FetchProfileUseCase
@@ -55,7 +53,6 @@ class SettingsViewModelTest {
         observeCachedProfileUseCase = ObserveCachedProfileUseCase(authRepo),
         fetchProfileUseCase = FetchProfileUseCase(authRepo),
         changePasswordUseCase = ChangePasswordUseCase(accountRepo),
-        updateEmailUseCase = UpdateEmailUseCase(accountRepo),
         resendEmailVerificationUseCase = ResendEmailVerificationUseCase(accountRepo),
         verifyEmailUseCase = VerifyEmailUseCase(accountRepo),
         getConsentsUseCase = GetConsentsUseCase(accountRepo),
@@ -126,18 +123,4 @@ class SettingsViewModelTest {
             assertFalse(vm.uiState.value.showDeleteDialog)
         }
     }
-
-    @Test
-    fun `update email shows error on EMAIL_UNAVAILABLE`() = runTest {
-        accountRepo.updateEmailResult = AppResult.Error(DomainError.EmailUnavailable)
-        val vm = createViewModel()
-        advanceUntilIdle()
-
-        vm.onEmailInputChange("taken@example.com")
-        vm.submitUpdateEmail()
-        advanceUntilIdle()
-
-        assertNotNull(vm.uiState.value.emailError)
-    }
 }
-

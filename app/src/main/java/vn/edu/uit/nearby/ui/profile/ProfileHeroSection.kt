@@ -41,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import vn.edu.uit.nearby.core.common.TimeFormatter
 import vn.edu.uit.nearby.core.designsystem.NearbyColors
-import vn.edu.uit.nearby.domain.model.PhoneFormatter
 import vn.edu.uit.nearby.domain.model.UserArea
 import vn.edu.uit.nearby.domain.model.UserProfile
 
@@ -228,24 +227,6 @@ internal fun ProfileHeroCard(
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
-                                }
-
-                                if (!profile.phone.isNullOrBlank()) {
-                                    Text(
-                                        text = PhoneFormatter.formatForDisplay(profile.phone),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = NearbyColors.MutedSlate
-                                    )
-                                }
-
-                                if (!profile.email.isNullOrBlank()) {
-                                    Text(
-                                        text = profile.email,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = NearbyColors.MutedSlate,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
                                 }
                             }
 

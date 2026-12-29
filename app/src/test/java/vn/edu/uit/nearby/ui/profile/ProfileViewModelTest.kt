@@ -18,9 +18,11 @@ import vn.edu.uit.nearby.core.common.AppResult
 import vn.edu.uit.nearby.core.common.DomainError
 import vn.edu.uit.nearby.data.repository.FakeAuthRepository
 import vn.edu.uit.nearby.data.repository.FakeListingRepository
+import vn.edu.uit.nearby.data.repository.FakePaymentRepository
 import vn.edu.uit.nearby.data.repository.FakeReputationRepository
 import vn.edu.uit.nearby.domain.model.MyListingsPage
 import vn.edu.uit.nearby.domain.model.NegativeFeedback
+import vn.edu.uit.nearby.domain.model.PayoutAccount
 import vn.edu.uit.nearby.domain.usecase.account.GetMyNegativeFeedbackUseCase
 import vn.edu.uit.nearby.domain.usecase.auth.FetchProfileUseCase
 import vn.edu.uit.nearby.domain.usecase.auth.LogoutUseCase
@@ -34,6 +36,7 @@ class ProfileViewModelTest {
     private lateinit var repo: FakeAuthRepository
     private lateinit var listingRepo: FakeListingRepository
     private val reputationRepo = FakeReputationRepository()
+    private val paymentRepo = FakePaymentRepository()
 
     @BeforeEach
     fun setUp() {
@@ -52,7 +55,8 @@ class ProfileViewModelTest {
         fetchProfileUseCase = FetchProfileUseCase(repo),
         logoutUseCase = LogoutUseCase(repo),
         getMyListingsUseCase = GetMyListingsUseCase(listingRepo),
-        getMyNegativeFeedbackUseCase = GetMyNegativeFeedbackUseCase(reputationRepo)
+        getMyNegativeFeedbackUseCase = GetMyNegativeFeedbackUseCase(reputationRepo),
+        payments = paymentRepo
     )
 
     private fun listingCounts(vararg counts: Pair<String, Int>) =
@@ -81,6 +85,31 @@ class ProfileViewModelTest {
 
         assertEquals(listOf(late), viewModel.uiState.value.negativeFeedback)
         assertTrue(viewModel.uiState.value.negativeFeedbackFailed)
+    }
+
+    @Test
+    fun `shows the bank account and keeps it when a later refresh fails`() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(PayoutInfo.Missing, viewModel.uiState.value.payout)
+
+        paymentRepo.account = AppResult.Success(PayoutAccount("970436", "Vietcombank", "•••• 6789", "NGUYEN VAN A"))
+        viewModel.refreshProfile()
+        testDispatcher.scheduler.advanceUntilIdle()
+        paymentRepo.account = AppResult.Error(DomainError.Network)
+        viewModel.refreshProfile()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("Vietcombank •••• 6789", payoutInfo(viewModel.uiState.value.payout).value)
+    }
+
+    @Test
+    fun `failed bank account load does not claim there is none`() = runTest(testDispatcher) {
+        paymentRepo.account = AppResult.Error(DomainError.Network)
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(PayoutInfo.Failed, viewModel.uiState.value.payout)
     }
 
     @Test

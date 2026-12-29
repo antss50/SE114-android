@@ -11,16 +11,20 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import vn.edu.uit.nearby.core.common.AppResult
 import vn.edu.uit.nearby.core.common.DomainError
 import vn.edu.uit.nearby.data.repository.FakeAuthRepository
+import vn.edu.uit.nearby.data.repository.FakePaymentRepository
 import vn.edu.uit.nearby.data.repository.FakeUserAccountRepository
 import vn.edu.uit.nearby.domain.usecase.account.ChangeAvatarUseCase
 import vn.edu.uit.nearby.domain.usecase.account.RemoveAvatarUseCase
+import vn.edu.uit.nearby.domain.usecase.account.ResendEmailVerificationUseCase
 import vn.edu.uit.nearby.domain.usecase.account.UpdateDisplayNameUseCase
+import vn.edu.uit.nearby.domain.usecase.account.UpdateEmailUseCase
 import vn.edu.uit.nearby.domain.usecase.auth.FetchProfileUseCase
 import vn.edu.uit.nearby.domain.usecase.auth.ObserveCachedProfileUseCase
 
@@ -48,7 +52,10 @@ class EditProfileViewModelTest {
         fetchProfileUseCase = FetchProfileUseCase(authRepo),
         updateDisplayNameUseCase = UpdateDisplayNameUseCase(accountRepo),
         changeAvatarUseCase = ChangeAvatarUseCase(accountRepo),
-        removeAvatarUseCase = RemoveAvatarUseCase(accountRepo)
+        removeAvatarUseCase = RemoveAvatarUseCase(accountRepo),
+        updateEmailUseCase = UpdateEmailUseCase(accountRepo),
+        resendEmailVerificationUseCase = ResendEmailVerificationUseCase(accountRepo),
+        payments = FakePaymentRepository()
     )
 
     @Test
@@ -103,5 +110,53 @@ class EditProfileViewModelTest {
 
         assertFalse(vm.uiState.value.isBannerError)
         assertEquals("https://cdn.nearby/avatar.jpg", vm.uiState.value.profile?.avatarUrl)
+    }
+
+    @Test
+    fun `saving a new email closes the editor and waits for verification`() = runTest {
+        val vm = createViewModel()
+        advanceUntilIdle()
+
+        vm.toggleEditor(EditableInfo.EMAIL)
+        assertEquals("an@example.com", vm.uiState.value.emailInput)
+        vm.onEmailChange(" moi@example.com ")
+        vm.saveEmail()
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.editing)
+        assertEquals("moi@example.com", vm.uiState.value.profile?.email)
+        assertEquals(false, vm.uiState.value.profile?.emailVerified)
+        assertFalse(vm.uiState.value.isBannerError)
+    }
+
+    @Test
+    fun `email problems stay on the field and keep the editor open`() = runTest {
+        accountRepo.updateEmailResult = AppResult.Error(DomainError.EmailUnavailable)
+        val vm = createViewModel()
+        advanceUntilIdle()
+        vm.toggleEditor(EditableInfo.EMAIL)
+
+        for (typed in listOf("", "khong-hop-le", "an@example.com", "taken@example.com")) {
+            vm.onEmailChange(typed)
+            assertNull(vm.uiState.value.emailError)
+            vm.saveEmail()
+            advanceUntilIdle()
+            assertNotNull(vm.uiState.value.emailError, typed)
+        }
+        assertEquals(EditableInfo.EMAIL, vm.uiState.value.editing)
+        assertEquals("an@example.com", vm.uiState.value.profile?.email)
+    }
+
+    @Test
+    fun `closing an editor drops what was typed`() = runTest {
+        val vm = createViewModel()
+        advanceUntilIdle()
+
+        vm.toggleEditor(EditableInfo.NAME)
+        vm.onDisplayNameChange("Tên khác")
+        vm.toggleEditor(EditableInfo.NAME)
+
+        assertNull(vm.uiState.value.editing)
+        assertEquals("An Nguyễn", vm.uiState.value.displayName)
     }
 }

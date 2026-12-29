@@ -25,7 +25,6 @@ import vn.edu.uit.nearby.domain.usecase.account.GetLocationConsentUseCase
 import vn.edu.uit.nearby.domain.usecase.account.GrantLocationConsentUseCase
 import vn.edu.uit.nearby.domain.usecase.account.ResendEmailVerificationUseCase
 import vn.edu.uit.nearby.domain.usecase.account.SetPushMarketingConsentUseCase
-import vn.edu.uit.nearby.domain.usecase.account.UpdateEmailUseCase
 import vn.edu.uit.nearby.domain.usecase.account.VerifyEmailUseCase
 import vn.edu.uit.nearby.domain.usecase.account.WithdrawLocationConsentUseCase
 import vn.edu.uit.nearby.domain.usecase.auth.FetchProfileUseCase
@@ -50,9 +49,6 @@ data class SettingsUiState(
     val passwordViolations: List<String> = emptyList(),
     val isChangingPassword: Boolean = false,
     // Email
-    val emailInput: String = "",
-    val emailError: String? = null,
-    val isSavingEmail: Boolean = false,
     val isResendingVerification: Boolean = false,
     val isVerifyingEmailToken: Boolean = false,
     val showResendFromInvalidToken: Boolean = false,
@@ -76,7 +72,6 @@ class SettingsViewModel @Inject constructor(
     observeCachedProfileUseCase: ObserveCachedProfileUseCase,
     private val fetchProfileUseCase: FetchProfileUseCase,
     private val changePasswordUseCase: ChangePasswordUseCase,
-    private val updateEmailUseCase: UpdateEmailUseCase,
     private val resendEmailVerificationUseCase: ResendEmailVerificationUseCase,
     private val verifyEmailUseCase: VerifyEmailUseCase,
     private val getConsentsUseCase: GetConsentsUseCase,
@@ -89,8 +84,7 @@ class SettingsViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(
         SettingsUiState(
-            profile = observeCachedProfileUseCase().value,
-            emailInput = observeCachedProfileUseCase().value?.email.orEmpty()
+            profile = observeCachedProfileUseCase().value
         )
     )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
@@ -103,12 +97,7 @@ class SettingsViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             observeCachedProfileUseCase().collect { cached ->
-                _uiState.update { state ->
-                    state.copy(
-                        profile = cached,
-                        emailInput = if (state.emailInput.isBlank()) cached?.email.orEmpty() else state.emailInput
-                    )
-                }
+                _uiState.update { it.copy(profile = cached) }
             }
         }
         refreshAll()
@@ -247,59 +236,6 @@ class SettingsViewModel @Inject constructor(
                         else -> _uiState.update {
                             it.copy(
                                 isChangingPassword = false,
-                                bannerMessage = AuthErrorFormatter.genericMessage(error),
-                                isBannerError = true
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    fun onEmailInputChange(value: String) {
-        _uiState.update { it.copy(emailInput = value, emailError = null, bannerMessage = null) }
-    }
-
-    fun submitUpdateEmail() {
-        val state = _uiState.value
-        if (state.isSavingEmail) return
-        val trimmed = state.emailInput.trim()
-        if (trimmed.isBlank() || !trimmed.contains("@")) {
-            _uiState.update { it.copy(emailError = "Vui lòng nhập địa chỉ email hợp lệ.") }
-            return
-        }
-
-        viewModelScope.launch {
-            _uiState.update { it.copy(isSavingEmail = true, emailError = null, bannerMessage = null) }
-            when (val result = updateEmailUseCase(trimmed)) {
-                is AppResult.Success -> {
-                    _uiState.update {
-                        it.copy(
-                            isSavingEmail = false,
-                            bannerMessage = "Đã gửi email xác minh tới $trimmed.",
-                            isBannerError = false
-                        )
-                    }
-                }
-                is AppResult.Error -> {
-                    when (val error = result.error) {
-                        DomainError.EmailUnavailable -> _uiState.update {
-                            it.copy(
-                                isSavingEmail = false,
-                                emailError = "Không dùng được email này."
-                            )
-                        }
-                        is DomainError.Validation -> _uiState.update {
-                            it.copy(
-                                isSavingEmail = false,
-                                emailError = error.fieldErrors["email"]
-                                    ?: error.fieldErrors.values.firstOrNull()
-                            )
-                        }
-                        else -> _uiState.update {
-                            it.copy(
-                                isSavingEmail = false,
                                 bannerMessage = AuthErrorFormatter.genericMessage(error),
                                 isBannerError = true
                             )

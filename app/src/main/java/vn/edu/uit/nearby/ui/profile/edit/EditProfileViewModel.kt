@@ -13,16 +13,31 @@ import vn.edu.uit.nearby.core.common.DomainError
 import vn.edu.uit.nearby.core.common.TimeFormatter
 import vn.edu.uit.nearby.core.network.PresignedUploader
 import vn.edu.uit.nearby.domain.model.UserProfile
+import vn.edu.uit.nearby.domain.repository.PaymentRepository
 import vn.edu.uit.nearby.domain.usecase.account.ChangeAvatarUseCase
 import vn.edu.uit.nearby.domain.usecase.account.RemoveAvatarUseCase
+import vn.edu.uit.nearby.domain.usecase.account.ResendEmailVerificationUseCase
 import vn.edu.uit.nearby.domain.usecase.account.UpdateDisplayNameUseCase
+import vn.edu.uit.nearby.domain.usecase.account.UpdateEmailUseCase
 import vn.edu.uit.nearby.domain.usecase.auth.FetchProfileUseCase
 import vn.edu.uit.nearby.domain.usecase.auth.ObserveCachedProfileUseCase
 import vn.edu.uit.nearby.ui.auth.common.AuthErrorFormatter
+import vn.edu.uit.nearby.ui.profile.PayoutInfo
 import javax.inject.Inject
+
+private val EMAIL_SHAPE = Regex("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")
+
+/** The detail whose editor is open; one at a time. */
+enum class EditableInfo { NAME, EMAIL }
 
 data class EditProfileUiState(
     val profile: UserProfile? = null,
+    val payout: PayoutInfo = PayoutInfo.Loading,
+    val editing: EditableInfo? = null,
+    val emailInput: String = "",
+    val emailError: String? = null,
+    val isSavingEmail: Boolean = false,
+    val isResendingVerification: Boolean = false,
     val displayName: String = "",
     val displayNameError: String? = null,
     val isNameLocked: Boolean = false,
@@ -40,7 +55,10 @@ class EditProfileViewModel @Inject constructor(
     private val fetchProfileUseCase: FetchProfileUseCase,
     private val updateDisplayNameUseCase: UpdateDisplayNameUseCase,
     private val changeAvatarUseCase: ChangeAvatarUseCase,
-    private val removeAvatarUseCase: RemoveAvatarUseCase
+    private val removeAvatarUseCase: RemoveAvatarUseCase,
+    private val updateEmailUseCase: UpdateEmailUseCase,
+    private val resendEmailVerificationUseCase: ResendEmailVerificationUseCase,
+    private val payments: PaymentRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(EditProfileUiState())
@@ -60,6 +78,93 @@ class EditProfileViewModel @Inject constructor(
         }
         viewModelScope.launch {
             fetchProfileUseCase()
+        }
+    }
+
+    /** Called whenever the screen comes back, e.g. after the bank account was saved. */
+    fun refreshPayoutAccount() {
+        viewModelScope.launch {
+            val result = payments.payoutAccount()
+            _uiState.update { it.copy(payout = PayoutInfo.from(result, it.payout)) }
+        }
+    }
+
+    /** Opens the editor with the saved value, or closes it and drops what was typed. */
+    fun toggleEditor(info: EditableInfo) = _uiState.update {
+        if (it.isSavingName || it.isSavingEmail) return@update it
+        it.copy(
+            editing = info.takeIf { _ -> it.editing != info },
+            displayName = it.profile?.displayName.orEmpty(),
+            displayNameError = null,
+            emailInput = it.profile?.email.orEmpty(),
+            emailError = null,
+            bannerMessage = null
+        )
+    }
+
+    fun onEmailChange(value: String) = _uiState.update {
+        it.copy(emailInput = value, emailError = null, bannerMessage = null)
+    }
+
+    fun saveEmail() {
+        val state = _uiState.value
+        if (state.isSavingEmail) return
+        val email = state.emailInput.trim()
+        val problem = when {
+            !EMAIL_SHAPE.matches(email) -> "Vui lòng nhập địa chỉ email hợp lệ."
+            email.equals(state.profile?.email, ignoreCase = true) -> "Đây là email hiện tại của bạn."
+            else -> null
+        }
+        if (problem != null) {
+            _uiState.update { it.copy(emailError = problem) }
+            return
+        }
+        _uiState.update { it.copy(isSavingEmail = true, emailError = null, bannerMessage = null) }
+        viewModelScope.launch {
+            when (val result = updateEmailUseCase(email)) {
+                is AppResult.Success -> _uiState.update {
+                    it.copy(
+                        // The cached profile may not have been reloaded, so show the new address now.
+                        profile = it.profile?.copy(email = email, emailVerified = false),
+                        isSavingEmail = false,
+                        editing = null,
+                        bannerMessage = "Đã gửi email xác minh tới $email. Mở liên kết trong thư để hoàn tất.",
+                        isBannerError = false
+                    )
+                }
+                is AppResult.Error -> _uiState.update {
+                    val error = result.error
+                    val fieldError = when (error) {
+                        DomainError.EmailUnavailable -> "Không dùng được email này."
+                        is DomainError.Validation -> error.fieldErrors["email"] ?: "Địa chỉ email không hợp lệ."
+                        else -> null
+                    }
+                    it.copy(
+                        isSavingEmail = false,
+                        emailError = fieldError,
+                        bannerMessage = if (fieldError == null) AuthErrorFormatter.genericMessage(error) else null,
+                        isBannerError = fieldError == null
+                    )
+                }
+            }
+        }
+    }
+
+    fun resendVerificationEmail() {
+        if (_uiState.value.isResendingVerification) return
+        _uiState.update { it.copy(isResendingVerification = true, bannerMessage = null) }
+        viewModelScope.launch {
+            val result = resendEmailVerificationUseCase()
+            _uiState.update {
+                it.copy(
+                    isResendingVerification = false,
+                    bannerMessage = when (result) {
+                        is AppResult.Success -> "Đã gửi lại email xác minh. Vui lòng kiểm tra hộp thư."
+                        is AppResult.Error -> AuthErrorFormatter.genericMessage(result.error)
+                    },
+                    isBannerError = result is AppResult.Error
+                )
+            }
         }
     }
 
@@ -99,6 +204,7 @@ class EditProfileViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             isSavingName = false,
+                            editing = null,
                             bannerMessage = "Đã cập nhật tên hiển thị.",
                             isBannerError = false
                         )

@@ -230,6 +230,13 @@ fun ProfileScreen(
                     onAvatarClick = onOpenEditProfile
                 )
 
+                PersonalInfoSection(
+                    profile = profile,
+                    payout = state.payout,
+                    onOpenPersonalInfo = onOpenEditProfile,
+                    onOpenPayoutAccount = onOpenPayoutAccount
+                )
+
                 TrustScoreCard(
                     profile = profile,
                     onInfoClick = {
@@ -269,7 +276,6 @@ fun ProfileScreen(
                     onDisputesClick = onOpenDisputes,
                     onSanctionsClick = onOpenSanctions,
                     onPaymentsClick = onOpenPayments,
-                    onPayoutAccountClick = onOpenPayoutAccount,
                     onLogoutClick = onLogoutClick
                 )
             }

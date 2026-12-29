@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import vn.edu.uit.nearby.core.common.AppResult
 import vn.edu.uit.nearby.domain.model.NegativeFeedback
 import vn.edu.uit.nearby.domain.model.UserProfile
+import vn.edu.uit.nearby.domain.repository.PaymentRepository
 import vn.edu.uit.nearby.domain.usecase.account.GetMyNegativeFeedbackUseCase
 import vn.edu.uit.nearby.domain.usecase.auth.FetchProfileUseCase
 import vn.edu.uit.nearby.domain.usecase.auth.LogoutUseCase
@@ -42,6 +43,7 @@ data class ProfileUiState(
     /** Null until the first successful load; empty when nobody gave a negative tag. */
     val negativeFeedback: List<NegativeFeedback>? = null,
     val negativeFeedbackFailed: Boolean = false,
+    val payout: PayoutInfo = PayoutInfo.Loading,
     val isLoading: Boolean = false,
     val isLoggingOut: Boolean = false,
     val showLogoutDialog: Boolean = false,
@@ -58,7 +60,8 @@ class ProfileViewModel @Inject constructor(
     private val fetchProfileUseCase: FetchProfileUseCase,
     private val logoutUseCase: LogoutUseCase,
     private val getMyListingsUseCase: GetMyListingsUseCase,
-    private val getMyNegativeFeedbackUseCase: GetMyNegativeFeedbackUseCase
+    private val getMyNegativeFeedbackUseCase: GetMyNegativeFeedbackUseCase,
+    private val payments: PaymentRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -81,6 +84,7 @@ class ProfileViewModel @Inject constructor(
     fun refreshProfile() {
         refreshMyListings()
         refreshNegativeFeedback()
+        refreshPayoutAccount()
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             when (val result = fetchProfileUseCase()) {
@@ -128,6 +132,13 @@ class ProfileViewModel @Inject constructor(
                 }
                 is AppResult.Error -> _uiState.update { it.copy(negativeFeedbackFailed = true) }
             }
+        }
+    }
+
+    private fun refreshPayoutAccount() {
+        viewModelScope.launch {
+            val result = payments.payoutAccount()
+            _uiState.update { it.copy(payout = PayoutInfo.from(result, it.payout)) }
         }
     }
 

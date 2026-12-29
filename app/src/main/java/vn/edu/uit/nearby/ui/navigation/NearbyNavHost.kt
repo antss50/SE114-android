@@ -653,7 +653,10 @@ fun NearbyNavHost(
 
         composable<EditProfileDestination> {
             EditProfileRoute(
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onOpenPayoutAccount = { navController.navigate(PayoutAccountDestination) },
+                onOpenManageAreas = { navController.navigate(ManageAreasDestination) },
+                onOpenSettings = { navController.navigate(SettingsDestination()) }
             )
         }
 

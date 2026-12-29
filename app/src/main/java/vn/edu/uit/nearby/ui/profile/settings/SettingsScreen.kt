@@ -86,8 +86,6 @@ fun SettingsRoute(
         onCurrentPasswordChange = viewModel::onCurrentPasswordChange,
         onNewPasswordChange = viewModel::onNewPasswordChange,
         onSubmitChangePassword = viewModel::submitChangePassword,
-        onEmailInputChange = viewModel::onEmailInputChange,
-        onSubmitUpdateEmail = viewModel::submitUpdateEmail,
         onResendEmailVerification = viewModel::resendVerificationEmail,
         onToggleLocationConsent = viewModel::toggleLocationConsent,
         onTogglePushMarketing = viewModel::togglePushMarketing,
@@ -109,8 +107,6 @@ fun SettingsScreen(
     onCurrentPasswordChange: (String) -> Unit,
     onNewPasswordChange: (String) -> Unit,
     onSubmitChangePassword: () -> Unit,
-    onEmailInputChange: (String) -> Unit,
-    onSubmitUpdateEmail: () -> Unit,
     onResendEmailVerification: () -> Unit,
     onToggleLocationConsent: (Boolean) -> Unit,
     onTogglePushMarketing: (Boolean) -> Unit,
@@ -172,62 +168,7 @@ fun SettingsScreen(
                 )
             }
 
-            // 1. Email & Verification (F8)
-            NearbyCard {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    val emailVerified = state.profile?.emailVerified == true
-                    val hasEmail = !state.profile?.email.isNullOrBlank()
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Email khôi phục & đăng nhập",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = NearbyColors.CharcoalSlate
-                        )
-                        if (hasEmail) {
-                            Text(
-                                text = if (emailVerified) "Đã xác minh" else "Chưa xác minh",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (emailVerified) NearbyColors.OlivePrimaryText else NearbyColors.WarmAmber
-                            )
-                        }
-                    }
-
-                    NearbyTextField(
-                        value = state.emailInput,
-                        onValueChange = onEmailInputChange,
-                        label = "Địa chỉ email",
-                        placeholder = "ten@example.com",
-                        errorText = state.emailError,
-                        enabled = !state.isSavingEmail
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        NearbyPrimaryButton(
-                            text = "Lưu email",
-                            onClick = onSubmitUpdateEmail,
-                            loading = state.isSavingEmail,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (hasEmail && !emailVerified) {
-                            NearbyOutlinedButton(
-                                text = "Gửi lại mã",
-                                onClick = onResendEmailVerification,
-                                enabled = !state.isResendingVerification,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 2. Change Password (F8)
+            // 1. Change Password (F8)
             NearbyCard {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
@@ -268,7 +209,7 @@ fun SettingsScreen(
                 }
             }
 
-            // 3. Privacy & Consents (F9)
+            // 2. Privacy & Consents (F9)
             NearbyCard {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
@@ -307,7 +248,7 @@ fun SettingsScreen(
                 }
             }
 
-            // Notification settings (A30)
+            // 3. Notification settings (A30)
             NearbyCard {
                 Row(
                     modifier = Modifier

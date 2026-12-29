@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
-import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Balance
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Flag
@@ -23,7 +23,6 @@ import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -36,6 +35,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import vn.edu.uit.nearby.core.designsystem.NearbyColors
 
+/** The account screens in three groups; personal details live in [PersonalInfoSection]. */
 @Composable
 internal fun AccountSection(
     isLoggingOut: Boolean,
@@ -47,17 +47,97 @@ internal fun AccountSection(
     onDisputesClick: () -> Unit,
     onSanctionsClick: () -> Unit,
     onPaymentsClick: () -> Unit,
-    onPayoutAccountClick: () -> Unit,
     onLogoutClick: () -> Unit
 ) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        MenuGroup(title = "MUA BÁN") {
+            AccountMenuRow(
+                icon = Icons.AutoMirrored.Outlined.ReceiptLong,
+                title = "Lịch sử giao dịch & đánh giá",
+                subtitle = "Xem các giao dịch và nhận xét của bạn",
+                onClick = onTransactionHistoryClick
+            )
+            MenuDivider()
+            AccountMenuRow(
+                icon = Icons.Outlined.Payments,
+                title = "Lịch sử thanh toán",
+                subtitle = "Chuyển khoản bạn đã trả và đã nhận",
+                onClick = onPaymentsClick
+            )
+            MenuDivider()
+            AccountMenuRow(
+                icon = Icons.Outlined.FavoriteBorder,
+                iconBg = NearbyColors.WarmAmberBg,
+                iconTint = NearbyColors.WarmAmber,
+                title = "Tin đã lưu",
+                subtitle = "Danh sách món đồ bạn đã đánh dấu",
+                onClick = onSavedItemsClick
+            )
+            MenuDivider()
+            AccountMenuRow(
+                icon = Icons.Outlined.StarBorder,
+                title = "Đánh giá về tôi",
+                subtitle = "Xem và khiếu nại đánh giá chưa đúng",
+                onClick = onReviewsAboutMeClick
+            )
+        }
+
+        MenuGroup(title = "BÁO CÁO & KHIẾU NẠI") {
+            AccountMenuRow(
+                icon = Icons.Outlined.Flag,
+                title = "Báo cáo của tôi",
+                subtitle = "Trạng thái các báo cáo bạn đã gửi",
+                onClick = onReportsClick
+            )
+            MenuDivider()
+            AccountMenuRow(
+                icon = Icons.Outlined.Balance,
+                title = "Khiếu nại của tôi",
+                subtitle = "Giao dịch, đánh giá và lịch hẹn có tranh chấp",
+                onClick = onDisputesClick
+            )
+            MenuDivider()
+            AccountMenuRow(
+                icon = Icons.Outlined.Gavel,
+                title = "Cảnh cáo và xử phạt",
+                subtitle = "Xem quyết định và gửi kháng nghị",
+                onClick = onSanctionsClick
+            )
+        }
+
+        MenuGroup(title = "CÀI ĐẶT") {
+            AccountMenuRow(
+                icon = Icons.Outlined.Settings,
+                title = "Cài đặt & Quyền riêng tư",
+                subtitle = "Mật khẩu, thông báo, đồng ý vị trí, danh sách chặn",
+                onClick = onSettingsClick
+            )
+            MenuDivider()
+            AccountMenuRow(
+                icon = Icons.AutoMirrored.Outlined.Logout,
+                iconBg = NearbyColors.ErrorContainer,
+                iconTint = NearbyColors.BrickRed,
+                title = if (isLoggingOut) "Đang đăng xuất…" else "Đăng xuất",
+                subtitle = "Thoát tài khoản trên thiết bị này",
+                titleColor = NearbyColors.BrickRed,
+                trailingIcon = Icons.AutoMirrored.Outlined.Logout,
+                trailingTint = NearbyColors.BrickRed,
+                enabled = !isLoggingOut,
+                onClick = onLogoutClick
+            )
+        }
+    }
+}
+
+@Composable
+internal fun MenuGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
-            text = "TÀI KHOẢN & TIỆN ÍCH",
+            text = title,
             style = MaterialTheme.typography.labelMedium,
             color = NearbyColors.MutedSlate,
             modifier = Modifier.padding(horizontal = 4.dp)
         )
-
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
@@ -65,128 +145,7 @@ internal fun AccountSection(
             shadowElevation = 2.dp,
             border = BorderStroke(1.dp, NearbyColors.GhostGreenBorder)
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                AccountMenuRow(
-                    icon = Icons.Outlined.Settings,
-                    iconBg = NearbyColors.SurfaceLow,
-                    iconTint = NearbyColors.DeepPine,
-                    title = "Cài đặt & Quyền riêng tư",
-                    subtitle = "Mật khẩu, email, đồng ý vị trí, danh sách chặn",
-                    onClick = onSettingsClick
-                )
-                HorizontalDivider(
-                    color = NearbyColors.SurfaceContainer,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-                AccountMenuRow(
-                    icon = Icons.AutoMirrored.Outlined.ReceiptLong,
-                    iconBg = NearbyColors.SurfaceLow,
-                    iconTint = NearbyColors.DeepPine,
-                    title = "Lịch sử giao dịch & đánh giá",
-                    subtitle = "Xem các giao dịch và nhận xét của bạn",
-                    onClick = onTransactionHistoryClick
-                )
-                HorizontalDivider(
-                    color = NearbyColors.SurfaceContainer,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-                AccountMenuRow(
-                    icon = Icons.Outlined.Payments,
-                    iconBg = NearbyColors.SurfaceLow,
-                    iconTint = NearbyColors.DeepPine,
-                    title = "Lịch sử thanh toán",
-                    subtitle = "Chuyển khoản bạn đã trả và đã nhận",
-                    onClick = onPaymentsClick
-                )
-                HorizontalDivider(
-                    color = NearbyColors.SurfaceContainer,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-                AccountMenuRow(
-                    icon = Icons.Outlined.AccountBalance,
-                    iconBg = NearbyColors.SurfaceLow,
-                    iconTint = NearbyColors.DeepPine,
-                    title = "Tài khoản nhận tiền",
-                    subtitle = "Tài khoản ngân hàng để người mua trả bằng VietQR",
-                    onClick = onPayoutAccountClick
-                )
-                HorizontalDivider(
-                    color = NearbyColors.SurfaceContainer,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-                AccountMenuRow(
-                    icon = Icons.Outlined.FavoriteBorder,
-                    iconBg = NearbyColors.WarmAmberBg,
-                    iconTint = NearbyColors.WarmAmber,
-                    title = "Tin đã lưu",
-                    subtitle = "Danh sách món đồ bạn đã đánh dấu",
-                    onClick = onSavedItemsClick
-                )
-                HorizontalDivider(
-                    color = NearbyColors.SurfaceContainer,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-                AccountMenuRow(
-                    icon = Icons.Outlined.StarBorder,
-                    iconBg = NearbyColors.SurfaceLow,
-                    iconTint = NearbyColors.DeepPine,
-                    title = "Đánh giá về tôi",
-                    subtitle = "Xem và khiếu nại đánh giá chưa đúng",
-                    onClick = onReviewsAboutMeClick
-                )
-                HorizontalDivider(
-                    color = NearbyColors.SurfaceContainer,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-                AccountMenuRow(
-                    icon = Icons.Outlined.Flag,
-                    iconBg = NearbyColors.SurfaceLow,
-                    iconTint = NearbyColors.DeepPine,
-                    title = "Báo cáo của tôi",
-                    subtitle = "Trạng thái các báo cáo bạn đã gửi",
-                    onClick = onReportsClick
-                )
-                HorizontalDivider(
-                    color = NearbyColors.SurfaceContainer,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-                AccountMenuRow(
-                    icon = Icons.Outlined.Balance,
-                    iconBg = NearbyColors.SurfaceLow,
-                    iconTint = NearbyColors.DeepPine,
-                    title = "Khiếu nại của tôi",
-                    subtitle = "Giao dịch, đánh giá và lịch hẹn có tranh chấp",
-                    onClick = onDisputesClick
-                )
-                HorizontalDivider(
-                    color = NearbyColors.SurfaceContainer,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-                AccountMenuRow(
-                    icon = Icons.Outlined.Gavel,
-                    iconBg = NearbyColors.SurfaceLow,
-                    iconTint = NearbyColors.DeepPine,
-                    title = "Cảnh cáo và xử phạt",
-                    subtitle = "Xem quyết định và gửi kháng nghị",
-                    onClick = onSanctionsClick
-                )
-                HorizontalDivider(
-                    color = NearbyColors.SurfaceContainer,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-                AccountMenuRow(
-                    icon = Icons.AutoMirrored.Outlined.Logout,
-                    iconBg = NearbyColors.ErrorContainer,
-                    iconTint = NearbyColors.BrickRed,
-                    title = if (isLoggingOut) "Đang đăng xuất…" else "Đăng xuất",
-                    subtitle = "Thoát tài khoản trên thiết bị này",
-                    titleColor = NearbyColors.BrickRed,
-                    trailingIcon = Icons.AutoMirrored.Outlined.Logout,
-                    trailingTint = NearbyColors.BrickRed,
-                    enabled = !isLoggingOut,
-                    onClick = onLogoutClick
-                )
-            }
+            Column(modifier = Modifier.fillMaxWidth(), content = content)
         }
     }
 }
@@ -194,11 +153,11 @@ internal fun AccountSection(
 @Composable
 private fun AccountMenuRow(
     icon: ImageVector,
-    iconBg: Color,
-    iconTint: Color,
     title: String,
     subtitle: String,
     onClick: () -> Unit,
+    iconBg: Color = NearbyColors.SurfaceLow,
+    iconTint: Color = NearbyColors.DeepPine,
     titleColor: Color = NearbyColors.CharcoalSlate,
     trailingIcon: ImageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
     trailingTint: Color = NearbyColors.OutlineSlate,
