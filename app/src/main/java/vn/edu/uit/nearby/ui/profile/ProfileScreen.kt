@@ -66,6 +66,8 @@ fun ProfileRoute(
     onOpenReports: () -> Unit = {},
     onOpenDisputes: () -> Unit = {},
     onOpenSanctions: () -> Unit = {},
+    onOpenPayments: () -> Unit = {},
+    onOpenPayoutAccount: () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
@@ -107,6 +109,8 @@ fun ProfileRoute(
         onOpenReports = onOpenReports,
         onOpenDisputes = onOpenDisputes,
         onOpenSanctions = onOpenSanctions,
+        onOpenPayments = onOpenPayments,
+        onOpenPayoutAccount = onOpenPayoutAccount,
         bottomBar = bottomBar,
         modifier = modifier
     )
@@ -132,6 +136,8 @@ fun ProfileScreen(
     onOpenReports: () -> Unit = {},
     onOpenDisputes: () -> Unit = {},
     onOpenSanctions: () -> Unit = {},
+    onOpenPayments: () -> Unit = {},
+    onOpenPayoutAccount: () -> Unit = {},
     bottomBar: @Composable () -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -262,6 +268,8 @@ fun ProfileScreen(
                     onReportsClick = onOpenReports,
                     onDisputesClick = onOpenDisputes,
                     onSanctionsClick = onOpenSanctions,
+                    onPaymentsClick = onOpenPayments,
+                    onPayoutAccountClick = onOpenPayoutAccount,
                     onLogoutClick = onLogoutClick
                 )
             }

@@ -18,6 +18,7 @@ datastorePreferences = "1.1.4"
 tink = "1.24.0"
 coil = "3.6.3"
 maplibre = "13.7.1"
+zxing = "3.5.3"
 playServicesLocation = "21.3.0"
 playServicesAuthApiPhone = "18.1.0"
 firebaseBom = "33.13.0"
@@ -26,6 +27,8 @@ openapiGenerator = "7.12.0"
 androidJunit5 = "2.0.2"
 junit5 = "5.11.4"
 junit4 = "4.13.2"
+espresso = "3.7.0"
+concurrentFutures = "1.2.0"
 mockk = "1.14.12"
 turbine = "1.2.1"
 
@@ -81,6 +84,9 @@ maplibre-android-sdk = { group = "org.maplibre.gl", name = "android-sdk", versio
 play-services-location = { group = "com.google.android.gms", name = "play-services-location", version.ref = "playServicesLocation" }
 play-services-auth-api-phone = { group = "com.google.android.gms", name = "play-services-auth-api-phone", version.ref = "playServicesAuthApiPhone" }
 
+# VietQR drawing
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
+
 # Firebase Cloud Messaging
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
 firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }
@@ -90,6 +96,9 @@ junit-jupiter-api = { group = "org.junit.jupiter", name = "junit-jupiter-api", v
 junit-jupiter-engine = { group = "org.junit.jupiter", name = "junit-jupiter-engine", version.ref = "junit5" }
 junit-jupiter-params = { group = "org.junit.jupiter", name = "junit-jupiter-params", version.ref = "junit5" }
 junit4 = { group = "junit", name = "junit", version.ref = "junit4" }
+# Compose UI tests bring an older Espresso that fails on Android 16 and later.
+androidx-test-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espresso" }
+androidx-concurrent-futures = { group = "androidx.concurrent", name = "concurrent-futures", version.ref = "concurrentFutures" }
 mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
 turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }

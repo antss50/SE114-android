@@ -75,6 +75,7 @@ internal fun <T> PagedListScreen(
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
+    header: (@Composable () -> Unit)? = null,
     row: @Composable (T) -> Unit
 ) {
     ModerationScaffold(title = title, onBack = onBack) { padding ->
@@ -90,6 +91,7 @@ internal fun <T> PagedListScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                header?.let { item(key = "header") { it() } }
                 state.error?.let { message ->
                     item(key = "error") {
                         NearbyBanner(message = message, tone = BannerTone.ERROR)

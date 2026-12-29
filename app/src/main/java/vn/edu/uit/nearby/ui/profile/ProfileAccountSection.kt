@@ -15,10 +15,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Balance
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Gavel
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.HorizontalDivider
@@ -44,6 +46,8 @@ internal fun AccountSection(
     onReportsClick: () -> Unit,
     onDisputesClick: () -> Unit,
     onSanctionsClick: () -> Unit,
+    onPaymentsClick: () -> Unit,
+    onPayoutAccountClick: () -> Unit,
     onLogoutClick: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -81,6 +85,30 @@ internal fun AccountSection(
                     title = "Lịch sử giao dịch & đánh giá",
                     subtitle = "Xem các giao dịch và nhận xét của bạn",
                     onClick = onTransactionHistoryClick
+                )
+                HorizontalDivider(
+                    color = NearbyColors.SurfaceContainer,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+                AccountMenuRow(
+                    icon = Icons.Outlined.Payments,
+                    iconBg = NearbyColors.SurfaceLow,
+                    iconTint = NearbyColors.DeepPine,
+                    title = "Lịch sử thanh toán",
+                    subtitle = "Chuyển khoản bạn đã trả và đã nhận",
+                    onClick = onPaymentsClick
+                )
+                HorizontalDivider(
+                    color = NearbyColors.SurfaceContainer,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+                AccountMenuRow(
+                    icon = Icons.Outlined.AccountBalance,
+                    iconBg = NearbyColors.SurfaceLow,
+                    iconTint = NearbyColors.DeepPine,
+                    title = "Tài khoản nhận tiền",
+                    subtitle = "Tài khoản ngân hàng để người mua trả bằng VietQR",
+                    onClick = onPayoutAccountClick
                 )
                 HorizontalDivider(
                     color = NearbyColors.SurfaceContainer,

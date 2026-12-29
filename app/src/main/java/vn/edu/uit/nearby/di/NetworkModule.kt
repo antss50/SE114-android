@@ -24,6 +24,7 @@ import vn.edu.uit.nearby.data.remote.api.ChatApiService
 import vn.edu.uit.nearby.data.remote.api.ListingApiService
 import vn.edu.uit.nearby.data.remote.api.ModerationApiService
 import vn.edu.uit.nearby.data.remote.api.NotificationApiService
+import vn.edu.uit.nearby.data.remote.api.PaymentApiService
 import vn.edu.uit.nearby.data.remote.api.UserApiService
 import java.util.concurrent.TimeUnit
 import javax.inject.Qualifier
@@ -169,6 +170,11 @@ object NetworkModule {
     @Singleton
     fun provideNotificationApiService(retrofit: Retrofit): NotificationApiService =
         retrofit.create(NotificationApiService::class.java)
+
+    @Provides
+    @Singleton
+    fun providePaymentApiService(retrofit: Retrofit): PaymentApiService =
+        retrofit.create(PaymentApiService::class.java)
 
     @Provides
     @Singleton

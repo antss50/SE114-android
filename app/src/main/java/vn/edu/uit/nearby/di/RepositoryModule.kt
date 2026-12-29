@@ -23,6 +23,7 @@ import vn.edu.uit.nearby.data.repository.ModerationRepositoryImpl
 import vn.edu.uit.nearby.data.repository.NotificationRepositoryImpl
 import vn.edu.uit.nearby.data.repository.ListingRepositoryImpl
 import vn.edu.uit.nearby.data.repository.LocationRepositoryImpl
+import vn.edu.uit.nearby.data.repository.PaymentRepositoryImpl
 import vn.edu.uit.nearby.data.repository.ReputationRepositoryImpl
 import vn.edu.uit.nearby.data.repository.UserAccountRepositoryImpl
 import vn.edu.uit.nearby.domain.repository.AreaRepository
@@ -36,6 +37,7 @@ import vn.edu.uit.nearby.domain.repository.ModerationRepository
 import vn.edu.uit.nearby.domain.repository.NotificationRepository
 import vn.edu.uit.nearby.domain.repository.ListingRepository
 import vn.edu.uit.nearby.domain.repository.LocationRepository
+import vn.edu.uit.nearby.domain.repository.PaymentRepository
 import vn.edu.uit.nearby.domain.repository.ReputationRepository
 import vn.edu.uit.nearby.domain.repository.UserAccountRepository
 import vn.edu.uit.nearby.fcm.FcmTokenProvider
@@ -45,6 +47,12 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class RepositoryModule {
+
+    @Binds
+    @Singleton
+    abstract fun bindPaymentRepository(
+        impl: PaymentRepositoryImpl
+    ): PaymentRepository
 
     @Binds
     @Singleton

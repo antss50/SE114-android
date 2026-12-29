@@ -55,6 +55,8 @@ data class TransactionSummaryDto(
     val counterpartId: String,
     val status: String,
     val price: Long,
+    val paymentMethod: String = "CASH",
+    val paymentStatus: String = "NONE",
     val expiresAt: String? = null,
     val createdAt: String,
     val updatedAt: String

@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import vn.edu.uit.nearby.core.designsystem.BannerTone
 import vn.edu.uit.nearby.core.designsystem.NearbyBanner
@@ -61,6 +62,8 @@ import vn.edu.uit.nearby.domain.model.TransactionAction
 import vn.edu.uit.nearby.domain.model.TransactionDetail
 import vn.edu.uit.nearby.domain.model.TransactionStatus
 import vn.edu.uit.nearby.ui.listing.components.ListingPill
+import vn.edu.uit.nearby.ui.payment.TradePaymentCard
+import vn.edu.uit.nearby.ui.payment.showsPayment
 
 private val LOCATION_PERMISSIONS = arrayOf(
     Manifest.permission.ACCESS_FINE_LOCATION,
@@ -79,9 +82,15 @@ fun TransactionDetailRoute(
     onReportProblem: () -> Unit,
     onContestNoShow: (appointmentId: String) -> Unit,
     onOpenDisputes: () -> Unit,
+    onOpenPayment: () -> Unit,
     viewModel: TransactionDetailViewModel = hiltViewModel()
 ) {
     LaunchedEffect(transactionId) { viewModel.start(transactionId) }
+    // Paying changes the version that the next command has to send.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.reload()
+        onPauseOrDispose {}
+    }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
@@ -116,6 +125,7 @@ fun TransactionDetailRoute(
         onReportProblem = onReportProblem,
         onContestNoShow = onContestNoShow,
         onOpenDisputes = onOpenDisputes,
+        onOpenPayment = onOpenPayment,
         onMessageShown = viewModel::consumeMessage,
         onMarkSold = viewModel::markSold,
         onDenySale = viewModel::denySale,
@@ -159,6 +169,7 @@ fun TransactionDetailScreen(
     onReportProblem: () -> Unit,
     onContestNoShow: (appointmentId: String) -> Unit,
     onOpenDisputes: () -> Unit,
+    onOpenPayment: () -> Unit,
     onMessageShown: () -> Unit,
     onAccept: () -> Unit,
     onReject: () -> Unit,
@@ -232,6 +243,7 @@ fun TransactionDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 SummaryCard(detail, state.counterpartName, onOpenListing)
+                if (showsPayment(detail.summary)) TradePaymentCard(detail.summary, onOpenPayment)
                 detail.contestableNoShow
                     ?.takeIf { detail.summary.status != TransactionStatus.ACCEPTED || it != detail.noShowAppointment }
                     ?.let { NoShowCard(it, detail.summary.counterpartId, onContest = { onContestNoShow(it.id) }) }

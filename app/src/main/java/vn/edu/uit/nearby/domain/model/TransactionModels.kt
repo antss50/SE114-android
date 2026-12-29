@@ -41,7 +41,9 @@ data class TransactionSummary(
     val status: String,
     val price: Long,
     val expiresAt: String?,
-    val updatedAt: String
+    val updatedAt: String,
+    val paymentMethod: String = PaymentMethod.CASH,
+    val paymentStatus: String = PaymentStatus.NONE
 )
 
 data class TransactionPage(

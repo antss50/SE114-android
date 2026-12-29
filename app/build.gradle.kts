@@ -200,6 +200,9 @@ dependencies {
     implementation(libs.play.services.location)
     implementation(libs.play.services.auth.api.phone)
 
+    // VietQR drawing
+    implementation(libs.zxing.core)
+
     // Firebase Cloud Messaging
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
@@ -216,4 +219,9 @@ dependencies {
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.junit4)
+    androidTestImplementation(libs.androidx.test.espresso.core)
+    constraints {
+        // The test APK must use the app's version, and Espresso needs this one.
+        debugImplementation(libs.androidx.concurrent.futures)
+    }
 }

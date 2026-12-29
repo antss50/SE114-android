@@ -45,6 +45,10 @@ import vn.edu.uit.nearby.ui.moderation.ReportRoute
 import vn.edu.uit.nearby.ui.moderation.SanctionListRoute
 import vn.edu.uit.nearby.ui.notification.NotificationListRoute
 import vn.edu.uit.nearby.ui.notification.NotificationSettingsRoute
+import vn.edu.uit.nearby.ui.payment.PaymentHistoryRoute
+import vn.edu.uit.nearby.ui.payment.PaymentReceiptRoute
+import vn.edu.uit.nearby.ui.payment.PaymentRoute
+import vn.edu.uit.nearby.ui.payment.PayoutAccountRoute
 import vn.edu.uit.nearby.ui.profile.ProfileRoute
 import vn.edu.uit.nearby.ui.profile.edit.EditProfileRoute
 import vn.edu.uit.nearby.ui.profile.publicprofile.PublicProfileRoute
@@ -196,6 +200,18 @@ data object SanctionListDestination
 
 @Serializable
 data object NotificationSettingsDestination
+
+@Serializable
+data class PaymentDestination(val transactionId: String)
+
+@Serializable
+data object PayoutAccountDestination
+
+@Serializable
+data object PaymentHistoryDestination
+
+@Serializable
+data class PaymentReceiptDestination(val paymentId: String)
 
 @Composable
 fun NearbyNavHost(
@@ -548,7 +564,9 @@ fun NearbyNavHost(
                 onOpenPublicProfile = { id -> navController.navigate(PublicProfileDestination(userId = id)) },
                 onOpenReports = { navController.navigate(MyReportsDestination) },
                 onOpenDisputes = { navController.navigate(DisputeListDestination) },
-                onOpenSanctions = { navController.navigate(SanctionListDestination) }
+                onOpenSanctions = { navController.navigate(SanctionListDestination) },
+                onOpenPayments = { navController.navigate(PaymentHistoryDestination) },
+                onOpenPayoutAccount = { navController.navigate(PayoutAccountDestination) }
             )
         }
 
@@ -774,7 +792,41 @@ fun NearbyNavHost(
                 },
                 onReportProblem = { openDisputeForm(DisputeType.TRANSACTION, args.transactionId) },
                 onContestNoShow = { id -> openDisputeForm(DisputeType.NO_SHOW, id) },
-                onOpenDisputes = { navController.navigate(DisputeListDestination) }
+                onOpenDisputes = { navController.navigate(DisputeListDestination) },
+                onOpenPayment = {
+                    navController.navigate(PaymentDestination(args.transactionId)) { launchSingleTop = true }
+                }
+            )
+        }
+
+        composable<PaymentDestination> { backStackEntry ->
+            val args = backStackEntry.toRoute<PaymentDestination>()
+            PaymentRoute(
+                transactionId = args.transactionId,
+                onBack = { navController.popBackStack() },
+                onOpenPayoutAccount = { navController.navigate(PayoutAccountDestination) }
+            )
+        }
+
+        composable<PayoutAccountDestination> {
+            PayoutAccountRoute(onBack = { navController.popBackStack() })
+        }
+
+        composable<PaymentHistoryDestination> {
+            PaymentHistoryRoute(
+                onBack = { navController.popBackStack() },
+                onOpenPayment = { id -> navController.navigate(PaymentReceiptDestination(id)) }
+            )
+        }
+
+        composable<PaymentReceiptDestination> { backStackEntry ->
+            val args = backStackEntry.toRoute<PaymentReceiptDestination>()
+            PaymentReceiptRoute(
+                paymentId = args.paymentId,
+                onBack = { navController.popBackStack() },
+                onOpenTransaction = { id ->
+                    navController.navigate(TransactionDetailDestination(id)) { launchSingleTop = true }
+                }
             )
         }
 

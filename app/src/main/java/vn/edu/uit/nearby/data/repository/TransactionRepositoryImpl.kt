@@ -223,7 +223,9 @@ private fun TransactionSummaryDto.toDomain() = TransactionSummary(
     status = status,
     price = price,
     expiresAt = expiresAt,
-    updatedAt = updatedAt
+    updatedAt = updatedAt,
+    paymentMethod = paymentMethod,
+    paymentStatus = paymentStatus
 )
 
 private fun AppointmentDto.toDomain() = Appointment(
