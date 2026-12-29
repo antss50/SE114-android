@@ -14,11 +14,11 @@ components (Radix) · react-hook-form + zod · recharts · date-fns (`vi`) · Vi
 
 ## Run locally
 
-Requirements: Node 20+ and the backend (`hyperlocal-marketplace-backend`) on `http://localhost:8080`.
+Use Node.js 22.12 or later and run [SE114-Backend](https://github.com/baotrinh9707-coder/SE114-Backend#quick-start) on `http://localhost:8080`.
 
 ```powershell
 cd admin-web
-npm install
+npm ci
 Copy-Item .env.example .env
 npm run dev
 ```
@@ -39,7 +39,7 @@ The console opens on <http://localhost:5173> (the port is fixed: it is the backe
 | Variable                    | Example                      | Meaning                                                                                  |
 | --------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------- |
 | `VITE_API_BASE_URL`         | `http://localhost:8080`      | Backend origin, without `/api/v1`. Every call goes to `${VITE_API_BASE_URL}/api/v1/...`. |
-| `VITE_APP_ENV`              | `LOCAL` / `STAGING` / `PROD` | Shows a coloured banner outside PROD.                                                    |
+| `VITE_APP_ENV`              | `LOCAL` / `STAGING` / `PRODUCTION` | Shows a coloured banner outside production.                                                    |
 | `VITE_IDLE_TIMEOUT_MINUTES` | `30`                         | Idle time before the console signs out.                                                  |
 
 Types are generated from the contract: `npm run api:types` rewrites `src/api/schema.ts` from
