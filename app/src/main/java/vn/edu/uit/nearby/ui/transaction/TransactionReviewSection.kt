@@ -141,7 +141,8 @@ private fun ReviewForm(
         text = submitLabel,
         loading = submitting,
         enabled = !submitting,
-        onClick = { onSubmit(ReviewInput(stars, selected, wouldTradeAgain, comment)) }
+        onClick = { onSubmit(ReviewInput(stars, selected, wouldTradeAgain, comment)) },
+        compact = true
     )
 }
 

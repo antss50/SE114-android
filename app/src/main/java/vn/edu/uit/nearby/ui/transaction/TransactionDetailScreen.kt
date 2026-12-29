@@ -288,7 +288,7 @@ fun TransactionDetailScreen(
                 }
                 if (detail.onHold) {
                     NearbyBanner(message = "Giao dịch đang có khiếu nại nên tạm dừng.", tone = BannerTone.WARNING)
-                    NearbyOutlinedButton(text = "Xem khiếu nại", onClick = onOpenDisputes)
+                    NearbyOutlinedButton(text = "Xem khiếu nại", onClick = onOpenDisputes, compact = true)
                 }
                 if (TransactionAction.REPORT_PROBLEM in detail.actions) {
                     TextButton(onClick = onReportProblem) { Text("Báo cáo vấn đề", color = NearbyColors.BrickRed) }
@@ -359,13 +359,13 @@ private fun OfferCard(
         detail.summary.expiresAt?.let { Text("Đề nghị hết hạn lúc ${formatTime(it)}", color = NearbyColors.MutedSlate) }
         if (TransactionAction.ACCEPT in detail.actions) {
             Text("Người mua muốn mua với giá ${formatVnd(detail.summary.price)}. Chấp nhận thì tin được giữ cho họ.")
-            NearbyPrimaryButton(text = "Chấp nhận", onClick = onAccept, loading = busy, enabled = !busy)
-            NearbyOutlinedButton(text = "Từ chối", onClick = onReject, enabled = !busy, borderColor = NearbyColors.BrickRed, contentColor = NearbyColors.BrickRed)
+            NearbyPrimaryButton(text = "Chấp nhận", onClick = onAccept, loading = busy, enabled = !busy, compact = true)
+            NearbyOutlinedButton(text = "Từ chối", onClick = onReject, enabled = !busy, borderColor = NearbyColors.BrickRed, contentColor = NearbyColors.BrickRed, compact = true)
         } else {
             Text("Đang chờ người bán trả lời.")
         }
         if (TransactionAction.WITHDRAW in detail.actions) {
-            NearbyOutlinedButton(text = "Rút đề nghị", onClick = onWithdraw, enabled = !busy)
+            NearbyOutlinedButton(text = "Rút đề nghị", onClick = onWithdraw, enabled = !busy, compact = true)
         }
     }
 }
@@ -400,13 +400,13 @@ private fun CompletionCard(
             Text("Nếu bên kia không xác nhận, hệ thống tự hoàn tất lúc ${formatTime(it)}.", color = NearbyColors.MutedSlate)
         }
         if (TransactionAction.CONFIRM_HANDOVER in detail.actions) {
-            NearbyPrimaryButton(text = "Tôi đã giao hàng", onClick = onConfirmHandover, loading = busy, enabled = !busy)
+            NearbyPrimaryButton(text = "Tôi đã giao hàng", onClick = onConfirmHandover, loading = busy, enabled = !busy, compact = true)
         }
         if (TransactionAction.CONFIRM_RECEIPT in detail.actions) {
-            NearbyPrimaryButton(text = "Tôi đã nhận hàng", onClick = onConfirmReceipt, loading = busy, enabled = !busy)
+            NearbyPrimaryButton(text = "Tôi đã nhận hàng", onClick = onConfirmReceipt, loading = busy, enabled = !busy, compact = true)
         }
         if (TransactionAction.MARK_SOLD in detail.actions) {
-            NearbyOutlinedButton(text = "Đánh dấu đã bán", onClick = { showMarkSold = true }, enabled = !busy)
+            NearbyOutlinedButton(text = "Đánh dấu đã bán", onClick = { showMarkSold = true }, enabled = !busy, compact = true)
         }
         if (TransactionAction.DENY_SALE in detail.actions) {
             NearbyOutlinedButton(
@@ -414,7 +414,8 @@ private fun CompletionCard(
                 onClick = { showDenySale = true },
                 enabled = !busy,
                 borderColor = NearbyColors.BrickRed,
-                contentColor = NearbyColors.BrickRed
+                contentColor = NearbyColors.BrickRed,
+                compact = true
             )
         }
         if (TransactionAction.CANCEL in detail.actions) {

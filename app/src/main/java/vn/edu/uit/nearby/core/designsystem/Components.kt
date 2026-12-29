@@ -65,10 +65,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -421,6 +423,10 @@ fun PasswordStrengthIndicator(
     }
 }
 
+private val CompactButtonHeight = 40.dp
+private val CompactButtonPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+
+/** [compact] is for buttons inside a card, next to other content; the touch target stays 48dp. */
 @Composable
 fun NearbyPrimaryButton(
     text: String,
@@ -428,7 +434,8 @@ fun NearbyPrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     loading: Boolean = false,
-    leadingIcon: ImageVector? = null
+    leadingIcon: ImageVector? = null,
+    compact: Boolean = false
 ) {
     Button(
         onClick = onClick,
@@ -445,10 +452,10 @@ fun NearbyPrimaryButton(
             disabledContainerColor = NearbyColors.LeafGreen.copy(alpha = 0.45f),
             disabledContentColor = NearbyColors.PureWhite.copy(alpha = 0.9f)
         ),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
+        contentPadding = if (compact) CompactButtonPadding else PaddingValues(horizontal = 24.dp, vertical = 14.dp),
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 54.dp)
+            .defaultMinSize(minHeight = if (compact) CompactButtonHeight else 54.dp)
     ) {
         if (loading) {
             CircularProgressIndicator(
@@ -509,7 +516,8 @@ fun NearbyOutlinedButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     borderColor: Color = NearbyColors.LeafGreen,
-    contentColor: Color = NearbyColors.DeepPine
+    contentColor: Color = NearbyColors.DeepPine,
+    compact: Boolean = false
 ) {
     OutlinedButton(
         onClick = onClick,
@@ -520,10 +528,10 @@ fun NearbyOutlinedButton(
             contentColor = contentColor,
             disabledContentColor = NearbyColors.MutedSlate.copy(alpha = 0.5f)
         ),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+        contentPadding = if (compact) CompactButtonPadding else PaddingValues(horizontal = 20.dp, vertical = 12.dp),
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 48.dp)
+            .defaultMinSize(minHeight = if (compact) CompactButtonHeight else 48.dp)
     ) {
         Text(
             text = text,
@@ -639,9 +647,18 @@ fun NearbyTextField(
     fieldTestTag: String? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
     leadingIcon: @Composable (() -> Unit)? = null
 ) {
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
+
+    // The caller may reformat what was typed, e.g. group a phone number, so the cursor has to follow.
+    var typed by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    val fieldValue = if (typed.text == value) {
+        typed
+    } else {
+        TextFieldValue(value, TextRange(cursorAfterReformat(typed.text, typed.selection.end, value)))
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -677,8 +694,12 @@ fun NearbyTextField(
         }
 
         OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
+            value = fieldValue,
+            onValueChange = { new ->
+                val textChanged = new.text != value || new.text != typed.text
+                typed = new
+                if (textChanged) onValueChange(new.text)
+            },
             enabled = enabled,
             singleLine = true,
             placeholder = placeholder?.let {
@@ -715,7 +736,7 @@ fun NearbyTextField(
             visualTransformation = if (isPassword && !passwordVisible) {
                 PasswordVisualTransformation()
             } else {
-                VisualTransformation.None
+                visualTransformation
             },
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,

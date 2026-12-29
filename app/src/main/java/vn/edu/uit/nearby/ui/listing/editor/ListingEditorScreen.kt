@@ -72,6 +72,7 @@ import vn.edu.uit.nearby.core.designsystem.NearbyColors
 import vn.edu.uit.nearby.core.designsystem.NearbyOutlinedButton
 import vn.edu.uit.nearby.core.designsystem.NearbyPrimaryButton
 import vn.edu.uit.nearby.core.designsystem.NearbyTextField
+import vn.edu.uit.nearby.core.designsystem.ThousandsSeparatorTransformation
 import vn.edu.uit.nearby.domain.model.ListingCondition
 import vn.edu.uit.nearby.ui.account.TradingGateDialog
 
@@ -434,13 +435,14 @@ fun ListingEditorScreen(
                         value = if (state.isFree) "0" else state.priceText,
                         onValueChange = onPriceChange,
                         label = "Giá bán (VNĐ)",
-                        placeholder = "VD: 250000",
+                        placeholder = "VD: 250,000",
                         enabled = !state.isFree && !state.isReserved,
                         errorText = state.fieldErrors["priceVnd"],
                         supportingText = if (state.isReserved) {
                             "Tin đang được giữ chỗ (RESERVED), không thể thay đổi giá."
                         } else null,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        visualTransformation = ThousandsSeparatorTransformation
                     )
 
                     if (!state.isFree) {
