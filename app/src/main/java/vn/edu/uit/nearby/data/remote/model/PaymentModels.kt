@@ -35,7 +35,8 @@ data class PaymentSummaryDto(
     val fee: Long = 0,
     val total: Long,
     val counterpartName: String,
-    val createdAt: String
+    val createdAt: String,
+    val sellerRefundedAt: String? = null
 )
 
 @Serializable

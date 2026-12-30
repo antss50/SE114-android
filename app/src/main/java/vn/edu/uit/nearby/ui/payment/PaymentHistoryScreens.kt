@@ -39,6 +39,15 @@ import vn.edu.uit.nearby.ui.transaction.formatVnd
 private val FILTERS = listOf(null to "Tất cả", PaymentRole.PAYER to "Đã trả", PaymentRole.PAYEE to "Đã nhận")
 
 @Composable
+private fun HistoryPaymentStatus(payment: PaymentSummary) {
+    if (payment.sellerRefundedAt != null) {
+        Text("Người bán đã hoàn tiền", style = MaterialTheme.typography.labelMedium)
+    } else {
+        StatusPill(payment.status)
+    }
+}
+
+@Composable
 fun PaymentHistoryRoute(
     onBack: () -> Unit,
     onOpenPayment: (String) -> Unit,
@@ -72,7 +81,7 @@ fun PaymentHistoryRoute(
                 Text(partyLine(payment), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 Text(formatVnd(paidOrReceived(payment)), fontWeight = FontWeight.Bold, color = NearbyColors.DeepPine)
             }
-            StatusPill(payment.status)
+            HistoryPaymentStatus(payment)
             Text(
                 text = paymentMethodLabel(payment.method) + " • " + TimeFormatter.formatDateTime(payment.createdAt),
                 style = MaterialTheme.typography.bodySmall,
@@ -139,7 +148,7 @@ private fun Receipt(payment: PaymentDetail) {
             fontWeight = FontWeight.Bold,
             color = NearbyColors.DeepPine
         )
-        StatusPill(summary.status)
+        HistoryPaymentStatus(summary)
         ReceiptLine(if (summary.role == PaymentRole.PAYER) "Người nhận" else "Người trả", summary.counterpartName)
         ReceiptLine("Cách trả", paymentMethodLabel(summary.method))
         if (summary.role == PaymentRole.PAYER && summary.fee > 0) ReceiptLine("Trong đó phí", formatVnd(summary.fee))

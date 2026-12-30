@@ -13,6 +13,8 @@ import vn.edu.uit.nearby.domain.model.Dispute
 import vn.edu.uit.nearby.domain.model.DisputeInput
 import vn.edu.uit.nearby.domain.model.DisputeType
 import vn.edu.uit.nearby.domain.model.ModerationLimits
+import vn.edu.uit.nearby.domain.model.SellerRefundMethod
+import vn.edu.uit.nearby.domain.model.SellerRefundQr
 import vn.edu.uit.nearby.domain.repository.ModerationRepository
 import vn.edu.uit.nearby.domain.usecase.auth.ObserveCachedProfileUseCase
 import vn.edu.uit.nearby.ui.photo.ImageDraft
@@ -83,6 +85,8 @@ data class DisputeDetailUiState(
     val loading: Boolean = true,
     val dispute: Dispute? = null,
     val canWithdraw: Boolean = false,
+    val refundQr: SellerRefundQr? = null,
+    val refundPhotos: List<ImageDraft> = emptyList(),
     val evidenceText: String = "",
     val photos: List<ImageDraft> = emptyList(),
     val busy: Boolean = false,
@@ -101,6 +105,7 @@ class DisputeDetailViewModel @Inject constructor(
 ) : ViewModel() {
 
     val photos = EvidencePhotos(moderation, viewModelScope, ModerationLimits.DISPUTE_PHOTOS)
+    val refundPhotos = EvidencePhotos(moderation, viewModelScope, 3)
 
     private val _uiState = MutableStateFlow(DisputeDetailUiState())
     val uiState: StateFlow<DisputeDetailUiState> = _uiState.asStateFlow()
@@ -109,6 +114,7 @@ class DisputeDetailViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { photos.drafts.collect { drafts -> _uiState.update { it.copy(photos = drafts) } } }
+        viewModelScope.launch { refundPhotos.drafts.collect { drafts -> _uiState.update { it.copy(refundPhotos = drafts) } } }
         viewModelScope.launch { observeProfile().collect { _uiState.value.dispute?.let(::show) } }
     }
 
@@ -133,6 +139,49 @@ class DisputeDetailViewModel @Inject constructor(
             }
             finish(result, "Đã thêm bằng chứng.")
         }
+    }
+
+    fun revealRefundQr() {
+        val id = disputeId ?: return
+        if (_uiState.value.busy || _uiState.value.dispute?.sellerRefund?.canShowQr != true) return
+        _uiState.update { it.copy(busy = true) }
+        viewModelScope.launch {
+            when (val result = moderation.sellerRefundQr(id)) {
+                is AppResult.Success -> _uiState.update { it.copy(busy = false, refundQr = result.data) }
+                is AppResult.Error -> finish(result, "")
+            }
+        }
+    }
+
+    fun hideRefundQr() = _uiState.update { it.copy(refundQr = null) }
+
+    fun sendRefund(method: SellerRefundMethod) {
+        val imageIds = refundPhotos.readyIds
+        if (_uiState.value.dispute?.sellerRefund?.canSend != true || !refundPhotos.allReady || imageIds.isEmpty()) return
+        refundAction("Đã gửi chứng từ hoàn tiền.") { id ->
+            moderation.sellerRefundSent(id, method, imageIds).also {
+                if (it is AppResult.Success) refundPhotos.clear()
+            }
+        }
+    }
+
+    fun confirmRefund() {
+        if (_uiState.value.dispute?.sellerRefund?.canRespond != true) return
+        refundAction("Đã xác nhận nhận tiền.", moderation::confirmSellerRefund)
+    }
+
+    fun contestRefund(note: String) {
+        if (_uiState.value.dispute?.sellerRefund?.canRespond != true || note.isBlank()) return
+        refundAction("Nearby sẽ xem lại yêu cầu hoàn tiền.") { id ->
+            moderation.contestSellerRefund(id, note.trim())
+        }
+    }
+
+    private fun refundAction(message: String, action: suspend (String) -> AppResult<*>) {
+        val id = disputeId ?: return
+        if (_uiState.value.busy) return
+        _uiState.update { it.copy(busy = true, refundQr = null) }
+        viewModelScope.launch { finish(action(id), message) }
     }
 
     fun withdraw() {
@@ -165,6 +214,7 @@ class DisputeDetailViewModel @Inject constructor(
             loading = false,
             loadError = null,
             dispute = dispute,
+            refundQr = it.refundQr.takeIf { dispute.sellerRefund?.canShowQr == true },
             canWithdraw = dispute.canWithdraw(observeProfile().value?.id)
         )
     }

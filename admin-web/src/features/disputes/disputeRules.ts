@@ -3,6 +3,8 @@ import type { AdminDisputeView, DisputeAction, DisputeType } from '@/api/types';
 export const ALL_DISPUTE_ACTIONS: DisputeAction[] = [
   'REFUND',
   'RELEASE',
+  'SELLER_REFUND',
+  'CANCEL_TRADE',
   'RESTORE_SCORE',
   'HIDE_REVIEW',
   'APPLY_PENALTY',
@@ -14,10 +16,24 @@ export function isMoneyAction(a: DisputeAction): boolean {
   return a === 'REFUND' || a === 'RELEASE';
 }
 
+export function isSettlement(a: DisputeAction): boolean {
+  return isMoneyAction(a) || a === 'SELLER_REFUND' || a === 'CANCEL_TRADE';
+}
+
+export function actionsForDispute(dispute: AdminDisputeView, upheld: boolean): DisputeAction[] {
+  const offered =
+    dispute.settlementOptions?.actions ?? (hasHeldMoney(dispute) ? ['REFUND', 'RELEASE'] : []);
+  return actionsForType(dispute.type).filter(
+    (action) =>
+      !isSettlement(action) ||
+      (offered.some((allowed) => allowed === action) && (upheld || isMoneyAction(action))),
+  );
+}
+
 /** R19: which actions fit the dispute type. */
 export function actionsForType(type: DisputeType | undefined): DisputeAction[] {
   return ALL_DISPUTE_ACTIONS.filter((a) => {
-    if (isMoneyAction(a)) return !!type && MONEY_TYPES.includes(type);
+    if (isSettlement(a)) return !!type && MONEY_TYPES.includes(type);
     if (a === 'HIDE_REVIEW') return type === 'REVIEW';
     return true;
   });
@@ -31,8 +47,8 @@ export function validateActions(
   actions: DisputeAction[],
 ): ActionProblem[] {
   const problems: ActionProblem[] = [];
-  if (actions.includes('REFUND') && actions.includes('RELEASE')) problems.push('exclusive');
-  if (actions.some(isMoneyAction) && !(type && MONEY_TYPES.includes(type)))
+  if (actions.filter(isSettlement).length > 1) problems.push('exclusive');
+  if (actions.some(isSettlement) && !(type && MONEY_TYPES.includes(type)))
     problems.push('moneyOnly');
   if (actions.includes('HIDE_REVIEW') && type !== 'REVIEW') problems.push('reviewOnly');
   return problems;
@@ -57,7 +73,7 @@ export function approvalBlock(
 
 /** Money still held by the platform (pinned first in the queue, R30). */
 export function hasHeldMoney(d: AdminDisputeView): boolean {
-  return d.payment?.status === 'SUCCEEDED_HELD' || d.transaction?.onHold === true;
+  return d.payment?.method === 'SAFE_PAYMENT' && d.payment.status === 'SUCCEEDED_HELD';
 }
 
 export function isClosed(d: Pick<AdminDisputeView, 'status'>): boolean {

@@ -107,7 +107,7 @@ data class CheckInNonceDto(val nonce: String, val expiresAt: String)
 data class CheckInReceiptDto(val appointmentId: String, val recordedAt: String)
 
 @Serializable
-data class CheckInProgressDto(val appointmentId: String, val status: String)
+data class CheckInProgressDto(val appointmentId: String, val status: String, val myRecordedAt: String? = null)
 
 @Serializable
 data class ReviewTagDto(

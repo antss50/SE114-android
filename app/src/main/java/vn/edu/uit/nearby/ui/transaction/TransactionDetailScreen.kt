@@ -56,6 +56,7 @@ import vn.edu.uit.nearby.core.designsystem.NearbyColors
 import vn.edu.uit.nearby.core.designsystem.NearbyOutlinedButton
 import vn.edu.uit.nearby.core.designsystem.NearbyPrimaryButton
 import vn.edu.uit.nearby.domain.model.ReviewInput
+import vn.edu.uit.nearby.ui.moderation.SellerRefundCard
 import vn.edu.uit.nearby.domain.model.ReviewTag
 import vn.edu.uit.nearby.domain.model.TradeRole
 import vn.edu.uit.nearby.domain.model.TransactionAction
@@ -82,6 +83,7 @@ fun TransactionDetailRoute(
     onReportProblem: () -> Unit,
     onContestNoShow: (appointmentId: String) -> Unit,
     onOpenDisputes: () -> Unit,
+    onOpenRefund: (String) -> Unit,
     onOpenPayment: () -> Unit,
     viewModel: TransactionDetailViewModel = hiltViewModel()
 ) {
@@ -125,6 +127,7 @@ fun TransactionDetailRoute(
         onReportProblem = onReportProblem,
         onContestNoShow = onContestNoShow,
         onOpenDisputes = onOpenDisputes,
+        onOpenRefund = onOpenRefund,
         onOpenPayment = onOpenPayment,
         onMessageShown = viewModel::consumeMessage,
         onMarkSold = viewModel::markSold,
@@ -188,7 +191,8 @@ fun TransactionDetailScreen(
     onOpenAppSettings: () -> Unit,
     onStartEditingReview: () -> Unit,
     onStopEditingReview: () -> Unit,
-    onSubmitReview: (ReviewInput) -> Unit
+    onSubmitReview: (ReviewInput) -> Unit,
+    onOpenRefund: (String) -> Unit = {}
 ) {
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(state.message) {
@@ -285,6 +289,11 @@ fun TransactionDetailScreen(
                         message = "Giao dịch đã kết thúc: ${transactionStatusLabel(detail.summary.status).text}.",
                         tone = BannerTone.INFO
                     )
+                }
+                state.sellerRefund?.let { refund ->
+                    SellerRefundCard(refund) {
+                        NearbyOutlinedButton("Xem yêu cầu hoàn tiền", onClick = { onOpenRefund(refund.disputeId) })
+                    }
                 }
                 if (detail.onHold) {
                     NearbyBanner(message = "Giao dịch đang có khiếu nại nên tạm dừng.", tone = BannerTone.WARNING)

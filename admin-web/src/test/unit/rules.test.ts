@@ -70,6 +70,8 @@ describe('W07 dispute rules (R19, D7)', () => {
     expect(actionsForType('PAYMENT')).toEqual([
       'REFUND',
       'RELEASE',
+      'SELLER_REFUND',
+      'CANCEL_TRADE',
       'RESTORE_SCORE',
       'APPLY_PENALTY',
     ]);

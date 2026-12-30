@@ -20,6 +20,10 @@ import vn.edu.uit.nearby.data.remote.model.MyReportDto
 import vn.edu.uit.nearby.data.remote.model.OpenDisputeRequest
 import vn.edu.uit.nearby.data.remote.model.ReportReasonDto
 import vn.edu.uit.nearby.data.remote.model.SanctionDto
+import vn.edu.uit.nearby.data.remote.model.SellerRefundDto
+import vn.edu.uit.nearby.data.remote.model.SellerRefundNoteRequest
+import vn.edu.uit.nearby.data.remote.model.SellerRefundQrDto
+import vn.edu.uit.nearby.data.remote.model.SellerRefundSentRequest
 
 interface ModerationApiService {
 
@@ -52,6 +56,21 @@ interface ModerationApiService {
 
     @POST("api/v1/disputes/{id}/withdraw")
     suspend fun withdrawDispute(@Path("id") id: String): DisputeDto
+
+    @GET("api/v1/disputes/seller-refund")
+    suspend fun sellerRefundForTrade(@Query("transactionId") id: String): SellerRefundDto
+
+    @GET("api/v1/disputes/{id}/seller-refund/qr")
+    suspend fun sellerRefundQr(@Path("id") id: String): SellerRefundQrDto
+
+    @POST("api/v1/disputes/{id}/seller-refund/sent")
+    suspend fun sellerRefundSent(@Path("id") id: String, @Body request: SellerRefundSentRequest): SellerRefundDto
+
+    @POST("api/v1/disputes/{id}/seller-refund/confirm")
+    suspend fun confirmSellerRefund(@Path("id") id: String): SellerRefundDto
+
+    @POST("api/v1/disputes/{id}/seller-refund/not-received")
+    suspend fun contestSellerRefund(@Path("id") id: String, @Body request: SellerRefundNoteRequest): SellerRefundDto
 
     @GET("api/v1/sanctions/mine")
     suspend fun mySanctions(): List<SanctionDto>

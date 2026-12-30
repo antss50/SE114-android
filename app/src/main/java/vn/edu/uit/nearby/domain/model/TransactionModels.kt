@@ -118,6 +118,8 @@ enum class CheckInState { WAITING, OUTSIDE_RANGE, BOTH_NEAR_MEETING, NO_MEETING_
     }
 }
 
+data class CheckInProgress(val state: CheckInState, val myRecordedAt: String? = null)
+
 data class CheckInFix(
     val latitude: Double,
     val longitude: Double,

@@ -256,3 +256,27 @@ Jobs: sanction expiry every 5 minutes; orphan evidence photos hourly at minute 1
 ## Waits for other modules
 
 None open. Rows closed by this module: CH-W2, CH-W3, LS-W8 (Report), LS-W9, MD-W2, MD-W3, NT-W4, TX-W1, TX-W2, TX-W3, PM-W1, AD-W1 (see the register in the project status).
+
+
+## Seller repayment after an upheld dispute
+
+The detail response adds sellerRefund to track a direct repayment. Use SELLER_REFUND when the seller received the
+original payment. The moderator sets paymentVerified when cash or VietQR has not been confirmed in the system.
+Use CANCEL_TRADE to cancel an unpaid, accepted trade. The settlement actions are mutually exclusive.
+REFUND requires held Safe Payment funds and Finance approval. Without held funds the API answers 409 NO_HELD_MONEY,
+except after release where the existing PAYMENT_ALREADY_RELEASED error applies.
+
+| Route relative to /api/v1 | Who can use it |
+|---|---|
+| GET /disputes/seller-refund?transactionId=… | The buyer or seller, for trade detail |
+| GET /disputes/{id}/seller-refund/qr | Seller only, while a transfer is available. Response is not cached. |
+| POST /disputes/{id}/seller-refund/sent | Seller, with method CASH or BANK_TRANSFER_QR and 1–3 ready proof imageIds |
+| POST /disputes/{id}/seller-refund/confirm | Buyer, after the seller reports repayment |
+| POST /disputes/{id}/seller-refund/not-received | Buyer, with a note explaining the missing repayment |
+| POST /admin/disputes/{id}/seller-refund/extend, /complete or /close | DISPUTES_DECIDE, with the refund version and an audit note |
+
+The refund starts in WAITING_ACCOUNT if needed. The buyer has seven days to add an account. The seller may
+repay cash during that period. REQUESTED gives the seller three days. SENT gives the buyer 72 hours to confirm
+or report that the money did not arrive and sends a reminder at 24 hours. Overdue requests and reports of
+nonreceipt go to ESCALATED for staff review. Staff can extend once, confirm repayment or close the request.
+Filter the admin queue by refundNeedsReview=true. VietQR history supplies sellerRefundedAt when completed.

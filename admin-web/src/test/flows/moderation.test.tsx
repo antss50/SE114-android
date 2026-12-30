@@ -210,7 +210,7 @@ describe('W07 disputes with two-person approval (FW7)', () => {
     await user.click(within(dialog).getByRole('checkbox', { name: /Hoàn tiền cho người mua/ }));
     await user.click(within(dialog).getByRole('checkbox', { name: /Giải ngân cho người bán/ }));
     expect(
-      within(dialog).getByText('Không thể chọn cùng lúc hoàn tiền và giải ngân.'),
+      within(dialog).getByText('Chỉ được chọn một cách xử lý thanh toán hoặc hủy giao dịch.'),
     ).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Ra quyết định' })).toBeDisabled();
     await user.click(within(dialog).getByRole('checkbox', { name: /Giải ngân cho người bán/ }));
@@ -223,6 +223,82 @@ describe('W07 disputes with two-person approval (FW7)', () => {
         actions: ['REFUND'],
         note: 'Hàng không đúng mô tả',
       }),
+    );
+  });
+
+  it('asks a moderator to verify unconfirmed direct payment before requesting a seller refund', async () => {
+    signIn(['MODERATOR']);
+    let requestBody: unknown;
+    const direct: AdminDisputeView = {
+      ...base,
+      payment: { method: 'BANK_TRANSFER_QR', status: 'QR_ISSUED', amount: 2_000 },
+      settlementOptions: {
+        actions: ['SELLER_REFUND', 'CANCEL_TRADE'],
+        sellerRefundNeedsVerification: true,
+      },
+    };
+    server.use(
+      http.get(API + '/admin/disputes', () => HttpResponse.json(page([direct]))),
+      http.get(API + '/admin/disputes/d1', () => HttpResponse.json(direct)),
+      http.post(API + '/admin/disputes/d1/resolution', async ({ request }) => {
+        requestBody = await request.json();
+        return HttpResponse.json({ ...direct, status: 'RESOLVED_UPHELD' });
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderApp('/disputes/d1');
+    await user.click(await screen.findByRole('button', { name: 'Ra quyết định' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.queryByRole('checkbox', { name: /qua Safe Payment/ })).toBeNull();
+    await user.click(dialog.getByRole('checkbox', { name: 'Yêu cầu người bán hoàn tiền' }));
+    await user.type(dialog.getByLabelText(/^Ghi chú/), 'Đã xem chứng từ');
+    const submit = dialog.getByRole('button', { name: 'Ra quyết định' });
+    expect(submit).toBeDisabled();
+    await user.click(dialog.getByRole('checkbox', { name: 'Đã xác minh người mua đã trả tiền' }));
+    await user.click(submit);
+    await waitFor(() =>
+      expect(requestBody).toMatchObject({
+        actions: ['SELLER_REFUND'],
+        note: 'Đã xem chứng từ',
+        paymentVerified: true,
+      }),
+    );
+  });
+
+  it('passes the refund version when staff review an escalated refund', async () => {
+    signIn(['MODERATOR']);
+    let requestBody: unknown;
+    const review: AdminDisputeView = {
+      ...base,
+      status: 'RESOLVED_UPHELD',
+      sellerRefund: {
+        disputeId: 'd1',
+        status: 'ESCALATED',
+        version: 7,
+        extended: false,
+        note: 'Hoàn lại tiền mua hàng',
+        amount: 2_000,
+        proofUrls: [],
+      },
+    };
+    server.use(
+      http.get(API + '/admin/disputes', () => HttpResponse.json(page([review]))),
+      http.get(API + '/admin/disputes/d1', () => HttpResponse.json(review)),
+      http.post(API + '/admin/disputes/d1/seller-refund/extend', async ({ request }) => {
+        requestBody = await request.json();
+        return HttpResponse.json({ ...review.sellerRefund, status: 'REQUESTED', extended: true });
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderApp('/disputes/d1');
+    await user.click(await screen.findByRole('button', { name: 'Gia hạn' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByLabelText(/^Lý do/), 'Đã trao đổi với hai bên');
+    await user.click(dialog.getByRole('button', { name: 'Gia hạn' }));
+    await waitFor(() =>
+      expect(requestBody).toEqual({ version: 7, note: 'Đã trao đổi với hai bên' }),
     );
   });
 

@@ -2,7 +2,7 @@ package vn.edu.uit.nearby.domain.repository
 
 import vn.edu.uit.nearby.core.common.AppResult
 import vn.edu.uit.nearby.domain.model.CheckInFix
-import vn.edu.uit.nearby.domain.model.CheckInState
+import vn.edu.uit.nearby.domain.model.CheckInProgress
 import vn.edu.uit.nearby.domain.model.MeetingPoint
 import vn.edu.uit.nearby.domain.model.ReviewContext
 import vn.edu.uit.nearby.domain.model.ReviewInput
@@ -42,7 +42,7 @@ interface TransactionRepository {
 
     /** Asks a nonce, then sends the fix with it. Returns the time the server recorded. */
     suspend fun checkIn(appointmentId: String, fix: CheckInFix): AppResult<String>
-    suspend fun checkInStatus(appointmentId: String): AppResult<CheckInState>
+    suspend fun checkInStatus(appointmentId: String): AppResult<CheckInProgress>
     suspend fun reviewTags(): AppResult<List<ReviewTag>>
     suspend fun reviewContext(transactionId: String): AppResult<ReviewContext>
     suspend fun submitReview(transactionId: String, input: ReviewInput): AppResult<Unit>

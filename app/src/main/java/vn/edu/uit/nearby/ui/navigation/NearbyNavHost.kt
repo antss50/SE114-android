@@ -796,6 +796,7 @@ fun NearbyNavHost(
                 onReportProblem = { openDisputeForm(DisputeType.TRANSACTION, args.transactionId) },
                 onContestNoShow = { id -> openDisputeForm(DisputeType.NO_SHOW, id) },
                 onOpenDisputes = { navController.navigate(DisputeListDestination) },
+                onOpenRefund = { id -> navController.navigate(DisputeDetailDestination(id)) },
                 onOpenPayment = {
                     navController.navigate(PaymentDestination(args.transactionId)) { launchSingleTop = true }
                 }
@@ -872,6 +873,7 @@ fun NearbyNavHost(
             DisputeDetailRoute(
                 disputeId = args.disputeId,
                 onBack = { navController.popBackStack() },
+                onOpenPayoutAccount = { navController.navigate(PayoutAccountDestination) },
                 onOpenTransaction = { id ->
                     navController.navigate(TransactionDetailDestination(id)) { launchSingleTop = true }
                 }

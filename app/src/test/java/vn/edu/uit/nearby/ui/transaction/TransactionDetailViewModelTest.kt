@@ -29,10 +29,12 @@ import vn.edu.uit.nearby.core.common.DomainError
 import vn.edu.uit.nearby.core.location.LocationTracker
 import vn.edu.uit.nearby.data.repository.FakeCheckInReceiptStorage
 import vn.edu.uit.nearby.data.repository.FakeListingRepository
+import vn.edu.uit.nearby.data.repository.FakeModerationRepository
 import vn.edu.uit.nearby.data.repository.FakeTransactionRepository
 import vn.edu.uit.nearby.data.repository.FakeTransactionRepository.Companion.appointment
 import vn.edu.uit.nearby.data.repository.FakeTransactionRepository.Companion.detail
 import vn.edu.uit.nearby.domain.model.Appointment
+import vn.edu.uit.nearby.domain.model.CheckInProgress
 import vn.edu.uit.nearby.domain.model.CheckInState
 import vn.edu.uit.nearby.domain.model.GpsFixSnapshot
 import vn.edu.uit.nearby.domain.model.MyReview
@@ -72,7 +74,7 @@ class TransactionDetailViewModelTest {
     }
 
     private fun started(): TransactionDetailViewModel {
-        val viewModel = TransactionDetailViewModel(repo, FakeListingRepository(), tracker, receipts)
+        val viewModel = TransactionDetailViewModel(repo, FakeListingRepository(), tracker, receipts, FakeModerationRepository())
         started += viewModel
         viewModel.start("tx-1")
         dispatcher.scheduler.runCurrent()
@@ -351,7 +353,7 @@ class TransactionDetailViewModelTest {
         meeting(appointment("CONFIRMED"))
         gps(accuracy = 10.0)
         val viewModel = started()
-        repo.checkInStateResult = AppResult.Success(CheckInState.BOTH_NEAR_MEETING)
+        repo.checkInStateResult = AppResult.Success(CheckInProgress(CheckInState.BOTH_NEAR_MEETING))
 
         viewModel.checkIn()
         runCurrent()
@@ -376,6 +378,19 @@ class TransactionDetailViewModelTest {
     }
 
     @Test
+    fun `my receipt comes from the server with a fresh install`() = viewModelTest {
+        meeting(appointment("CONFIRMED"))
+        val receipt = "2026-12-29T09:53:00Z"
+        repo.checkInStateResult = AppResult.Success(CheckInProgress(CheckInState.WAITING, receipt))
+
+        val viewModel = started()
+
+        assertEquals(receipt, viewModel.state.checkIn.myCheckInAt)
+        assertEquals(CheckInState.WAITING, viewModel.state.checkIn.state)
+        assertTrue(viewModel.state.checkIn.checkedIn)
+    }
+
+    @Test
     fun `the receipt of the other account or of another meeting is not mine`() = viewModelTest {
         meeting(appointment("CONFIRMED"))
         val myRole = started().state.detail!!.summary.role
@@ -390,7 +405,7 @@ class TransactionDetailViewModelTest {
     fun `without a receipt the combined state tells whether I checked in`(state: CheckInState, checkedIn: Boolean) =
         viewModelTest {
             meeting(appointment("CONFIRMED"))
-            repo.checkInStateResult = AppResult.Success(state)
+            repo.checkInStateResult = AppResult.Success(CheckInProgress(state))
 
             val viewModel = started()
 

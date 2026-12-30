@@ -16,6 +16,9 @@ import vn.edu.uit.nearby.data.remote.model.CursorPageDto
 import vn.edu.uit.nearby.data.remote.model.DisputeDto
 import vn.edu.uit.nearby.data.remote.model.EvidenceUploadRequest
 import vn.edu.uit.nearby.data.remote.model.OpenDisputeRequest
+import vn.edu.uit.nearby.data.remote.model.SellerRefundDto
+import vn.edu.uit.nearby.data.remote.model.SellerRefundNoteRequest
+import vn.edu.uit.nearby.data.remote.model.SellerRefundSentRequest
 import vn.edu.uit.nearby.data.remote.model.SanctionDto
 import vn.edu.uit.nearby.di.IoDispatcher
 import vn.edu.uit.nearby.domain.model.Dispute
@@ -28,6 +31,9 @@ import vn.edu.uit.nearby.domain.model.ReportInput
 import vn.edu.uit.nearby.domain.model.ReportReason
 import vn.edu.uit.nearby.domain.model.ReportTarget
 import vn.edu.uit.nearby.domain.model.Sanction
+import vn.edu.uit.nearby.domain.model.SellerRefund
+import vn.edu.uit.nearby.domain.model.SellerRefundMethod
+import vn.edu.uit.nearby.domain.model.SellerRefundQr
 import vn.edu.uit.nearby.domain.repository.ModerationRepository
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -102,6 +108,23 @@ class ModerationRepositoryImpl @Inject constructor(
 
     override suspend fun withdrawDispute(id: String) = call { api.withdrawDispute(id).toDomain() }
 
+    override suspend fun sellerRefundForTrade(id: String) = call { api.sellerRefundForTrade(id).toDomain() }
+
+    override suspend fun sellerRefundQr(id: String) = call {
+        val qr = api.sellerRefundQr(id)
+        SellerRefundQr(qr.qrPayload, qr.transferMemo)
+    }
+
+    override suspend fun sellerRefundSent(id: String, method: SellerRefundMethod, imageIds: List<String>) = call {
+        api.sellerRefundSent(id, SellerRefundSentRequest(method.name, imageIds)).toDomain()
+    }
+
+    override suspend fun confirmSellerRefund(id: String) = call { api.confirmSellerRefund(id).toDomain() }
+
+    override suspend fun contestSellerRefund(id: String, note: String) = call {
+        api.contestSellerRefund(id, SellerRefundNoteRequest(note)).toDomain()
+    }
+
     override suspend fun mySanctions() = call { api.mySanctions().map { it.toDomain() } }
 
     override fun refusedSignInSanctionId(): String? = appealAccessStore.access?.sanctionId
@@ -134,8 +157,12 @@ private fun DisputeDto.toDomain() = Dispute(
     resolutionNote = resolutionNote,
     createdAt = createdAt,
     endedAt = resolvedAt ?: withdrawnAt,
-    myEvidence = myEvidence.map { DisputeEvidence(it.id, it.text, it.url, it.createdAt) }
+    myEvidence = myEvidence.map { DisputeEvidence(it.id, it.text, it.url, it.createdAt) },
+    sellerRefund = sellerRefund?.toDomain()
 )
+
+private fun SellerRefundDto.toDomain() =
+    SellerRefund(disputeId, status, amount, role, note, deadlineAt, proofUrls, method)
 
 private fun SanctionDto.toDomain() = Sanction(
     id = id,

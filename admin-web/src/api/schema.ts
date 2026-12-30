@@ -1517,6 +1517,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/disputes/seller-refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSellerRefundByTrade"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/disputes/{disputeId}/seller-refund/qr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSellerRefundQr"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/disputes/{disputeId}/seller-refund/sent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["markSellerRefundSent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/disputes/{disputeId}/seller-refund/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmSellerRefund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/disputes/{disputeId}/seller-refund/not-received": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["contestSellerRefund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/disputes/{disputeId}/seller-refund/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["extendSellerRefund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/disputes/{disputeId}/seller-refund/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["completeSellerRefund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/disputes/{disputeId}/seller-refund/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["closeSellerRefund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/disputes/{disputeId}/resolution": {
         parameters: {
             query?: never;
@@ -3163,6 +3291,11 @@ export interface components {
             appointmentId: string;
             /** @enum {string} */
             status: "WAITING" | "OUTSIDE_RANGE" | "BOTH_NEAR_MEETING" | "NO_MEETING_POINT";
+            /**
+             * Format: date-time
+             * @description Latest accepted check-in time for the authenticated party only, when available.
+             */
+            myRecordedAt?: string;
         };
         AppointmentView: {
             /** Format: uuid */
@@ -3476,6 +3609,8 @@ export interface components {
             counterpartName?: string;
             /** Format: date-time */
             createdAt?: string;
+            /** Format: date-time */
+            sellerRefundedAt?: string;
         };
         PaymentPayoutInfo: {
             /** Format: uuid */
@@ -3670,7 +3805,7 @@ export interface components {
             description?: string;
             /** @enum {string} */
             status?: "OPEN" | "IN_REVIEW" | "RESOLVED_UPHELD" | "RESOLVED_REJECTED" | "WITHDRAWN";
-            resolutionActions?: ("REFUND" | "RELEASE" | "RESTORE_SCORE" | "HIDE_REVIEW" | "APPLY_PENALTY")[];
+            resolutionActions?: ("REFUND" | "RELEASE" | "SELLER_REFUND" | "CANCEL_TRADE" | "RESTORE_SCORE" | "HIDE_REVIEW" | "APPLY_PENALTY")[];
             resolutionNote?: string;
             /** Format: date-time */
             createdAt?: string;
@@ -3679,6 +3814,7 @@ export interface components {
             /** Format: date-time */
             withdrawnAt?: string;
             myEvidence?: components["schemas"]["EvidenceView"][];
+            sellerRefund?: components["schemas"]["RefundView"];
         };
         AddDisputeEvidenceRequest: {
             text?: string;
@@ -4282,8 +4418,44 @@ export interface components {
             /** @enum {string} */
             outcome: "UPHELD" | "REJECTED";
             /** @description REFUND or RELEASE make it a proposal for Finance */
-            actions?: ("REFUND" | "RELEASE" | "RESTORE_SCORE" | "HIDE_REVIEW" | "APPLY_PENALTY")[];
+            actions?: ("REFUND" | "RELEASE" | "SELLER_REFUND" | "CANCEL_TRADE" | "RESTORE_SCORE" | "HIDE_REVIEW" | "APPLY_PENALTY")[];
             note?: string;
+            /** @description Required for direct repayment when the system has no confirmation of the original payment. */
+            paymentVerified?: boolean;
+        };
+        SettlementOptions: {
+            actions: ("REFUND" | "RELEASE" | "SELLER_REFUND" | "CANCEL_TRADE")[];
+            sellerRefundNeedsVerification: boolean;
+        };
+        RefundView: {
+            /** Format: uuid */
+            disputeId: string;
+            /** @enum {string} */
+            status: "WAITING_ACCOUNT" | "REQUESTED" | "SENT" | "ESCALATED" | "COMPLETED" | "CLOSED";
+            /** Format: int64 */
+            amount: number;
+            /** @enum {string} */
+            role?: "BUYER" | "SELLER";
+            /** @enum {string} */
+            method?: "CASH" | "BANK_TRANSFER_QR";
+            note: string;
+            /** Format: date-time */
+            deadlineAt?: string;
+            /** Format: date-time */
+            sentAt?: string;
+            /** Format: date-time */
+            completedAt?: string;
+            notReceivedNote?: string;
+            extended: boolean;
+            /** Format: int64 */
+            version: number;
+            proofUrls: string[];
+        };
+        RefundQr: {
+            qrPayload: string;
+            transferMemo: string;
+            /** Format: int64 */
+            amount: number;
         };
         AdminDisputeView: {
             /** Format: uuid */
@@ -4311,7 +4483,7 @@ export interface components {
             /** Format: uuid */
             assignedTo?: string;
             proposal?: components["schemas"]["ProposalView"];
-            resolutionActions?: ("REFUND" | "RELEASE" | "RESTORE_SCORE" | "HIDE_REVIEW" | "APPLY_PENALTY")[];
+            resolutionActions?: ("REFUND" | "RELEASE" | "SELLER_REFUND" | "CANCEL_TRADE" | "RESTORE_SCORE" | "HIDE_REVIEW" | "APPLY_PENALTY")[];
             resolutionNote?: string;
             /** Format: uuid */
             resolvedBy?: string;
@@ -4329,6 +4501,8 @@ export interface components {
             transaction?: components["schemas"]["TransactionSnapshot"];
             payment?: components["schemas"]["PaymentSummary"];
             evidence?: components["schemas"]["EvidenceView"][];
+            sellerRefund?: components["schemas"]["RefundView"];
+            settlementOptions?: components["schemas"]["SettlementOptions"];
         };
         PaymentSummary: {
             /** Format: uuid */
@@ -10983,6 +11157,388 @@ export interface operations {
             };
         };
     };
+    getSellerRefundByTrade: {
+        parameters: {
+            query: {
+                transactionId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Seller refund state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundView"];
+                };
+            };
+            /** @description Wrong party or insufficient staff permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELLER_REFUND_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELLER_REFUND_STATUS_CONFLICT, SELLER_REFUND_ACCOUNT_REQUIRED or VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getSellerRefundQr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                disputeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Seller refund VietQR for the seller */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundQr"];
+                };
+            };
+            /** @description Wrong party or insufficient staff permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELLER_REFUND_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELLER_REFUND_STATUS_CONFLICT, SELLER_REFUND_ACCOUNT_REQUIRED or VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    markSellerRefundSent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                disputeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    method: "CASH" | "BANK_TRANSFER_QR";
+                    imageIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Seller refund state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundView"];
+                };
+            };
+            /** @description Wrong party or insufficient staff permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELLER_REFUND_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELLER_REFUND_STATUS_CONFLICT, SELLER_REFUND_ACCOUNT_REQUIRED or VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    confirmSellerRefund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                disputeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Seller refund state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundView"];
+                };
+            };
+            /** @description Wrong party or insufficient staff permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELLER_REFUND_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELLER_REFUND_STATUS_CONFLICT, SELLER_REFUND_ACCOUNT_REQUIRED or VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    contestSellerRefund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                disputeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    note: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Seller refund state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundView"];
+                };
+            };
+            /** @description Wrong party or insufficient staff permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELLER_REFUND_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELLER_REFUND_STATUS_CONFLICT, SELLER_REFUND_ACCOUNT_REQUIRED or VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    extendSellerRefund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                disputeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    version: number;
+                    note: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Seller refund state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundView"];
+                };
+            };
+            /** @description Wrong party or insufficient staff permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELLER_REFUND_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELLER_REFUND_STATUS_CONFLICT, SELLER_REFUND_ACCOUNT_REQUIRED or VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    completeSellerRefund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                disputeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    version: number;
+                    note: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Seller refund state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundView"];
+                };
+            };
+            /** @description Wrong party or insufficient staff permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELLER_REFUND_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELLER_REFUND_STATUS_CONFLICT, SELLER_REFUND_ACCOUNT_REQUIRED or VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    closeSellerRefund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                disputeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    version: number;
+                    note: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Seller refund state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundView"];
+                };
+            };
+            /** @description Wrong party or insufficient staff permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELLER_REFUND_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELLER_REFUND_STATUS_CONFLICT, SELLER_REFUND_ACCOUNT_REQUIRED or VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     adminResolveDispute: {
         parameters: {
             query?: never;
@@ -11043,7 +11599,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description DISPUTE_STATUS_CONFLICT: not IN_REVIEW or a proposal waits | PAYMENT_ALREADY_RELEASED: REFUND after release (E3) | VERSION_CONFLICT */
+            /** @description NO_HELD_MONEY or DISPUTE_STATUS_CONFLICT: not IN_REVIEW or a proposal waits | PAYMENT_ALREADY_RELEASED: REFUND after release (E3) | VERSION_CONFLICT */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -13705,6 +14261,7 @@ export interface operations {
                 status?: "OPEN" | "IN_REVIEW" | "RESOLVED_UPHELD" | "RESOLVED_REJECTED" | "WITHDRAWN";
                 type?: "TRANSACTION" | "REVIEW" | "NO_SHOW" | "PAYMENT";
                 awaitingApproval?: boolean;
+                refundNeedsReview?: boolean;
                 cursor?: string;
                 limit?: number;
             };

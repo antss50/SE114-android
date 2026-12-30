@@ -43,6 +43,7 @@ import vn.edu.uit.nearby.domain.model.Dispute
 import vn.edu.uit.nearby.domain.model.DisputeEvidence
 import vn.edu.uit.nearby.domain.model.DisputeStatus
 import vn.edu.uit.nearby.domain.model.DisputeType
+import vn.edu.uit.nearby.domain.model.SellerRefund
 import vn.edu.uit.nearby.domain.model.ModerationLimits
 import vn.edu.uit.nearby.ui.transaction.ConfirmActionDialog
 
@@ -160,9 +161,13 @@ fun DisputeDetailRoute(
     disputeId: String,
     onBack: () -> Unit,
     onOpenTransaction: (String) -> Unit,
+    onOpenPayoutAccount: () -> Unit,
     viewModel: DisputeDetailViewModel = hiltViewModel()
 ) {
-    LaunchedEffect(disputeId) { viewModel.load(disputeId) }
+    LifecycleResumeEffect(disputeId) {
+        viewModel.load(disputeId)
+        onPauseOrDispose { viewModel.hideRefundQr() }
+    }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     DisputeDetailScreen(
         state = state,
@@ -175,7 +180,10 @@ fun DisputeDetailRoute(
         onRemovePhoto = viewModel.photos::remove,
         onAddEvidence = viewModel::addEvidence,
         onWithdraw = viewModel::withdraw,
-        onOpenTransaction = onOpenTransaction
+        onOpenTransaction = onOpenTransaction,
+        refundActions = { refund ->
+            SellerRefundActions(refund, state, viewModel, onOpenPayoutAccount)
+        }
     )
 }
 
@@ -191,7 +199,8 @@ fun DisputeDetailScreen(
     onRemovePhoto: (String) -> Unit,
     onAddEvidence: () -> Unit,
     onWithdraw: () -> Unit,
-    onOpenTransaction: (String) -> Unit
+    onOpenTransaction: (String) -> Unit,
+    refundActions: @Composable (SellerRefund) -> Unit = {}
 ) {
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(state.message) {
@@ -221,6 +230,9 @@ fun DisputeDetailScreen(
                 return@Column
             }
             DisputeSummary(dispute, onOpenTransaction)
+            dispute.sellerRefund?.let { refund ->
+                SellerRefundCard(refund) { refundActions(refund) }
+            }
             if (dispute.myEvidence.isNotEmpty()) EvidenceCard(dispute.myEvidence)
             if (dispute.acceptsEvidence) {
                 NearbyCard {
