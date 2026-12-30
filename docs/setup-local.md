@@ -1,6 +1,6 @@
 # Chạy FE trên máy
 
-Các bước cài JDK, Android SDK và Node.js nằm trong [README FE](../README.md#chạy-trên-máy). Cài và khởi động backend theo [hướng dẫn local của SE114-Backend](https://github.com/baotrinh9707-coder/SE114-Backend/blob/main/docs/setup-local.md).
+Các bước cài JDK, Android SDK và Node.js nằm trong [README FE](../README.md#run-locally). Cài và khởi động backend theo [hướng dẫn local của SE114-Backend](https://github.com/baotrinh9707-coder/SE114-Backend/blob/main/docs/setup-local.md).
 
 ## Kết nối Android với backend
 
