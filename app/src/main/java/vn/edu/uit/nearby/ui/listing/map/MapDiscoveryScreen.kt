@@ -36,30 +36,24 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
-import org.maplibre.android.maps.MapView
 import vn.edu.uit.nearby.BuildConfig
 import vn.edu.uit.nearby.core.designsystem.BannerTone
 import vn.edu.uit.nearby.core.designsystem.NearbyBanner
@@ -67,7 +61,12 @@ import vn.edu.uit.nearby.core.designsystem.NearbyCard
 import vn.edu.uit.nearby.core.designsystem.NearbyColors
 import vn.edu.uit.nearby.domain.model.MapListingPoint
 import vn.edu.uit.nearby.ui.listing.components.ListingStatusPill
+import vn.edu.uit.nearby.ui.listing.components.MapLibreMapContainer
 import vn.edu.uit.nearby.ui.listing.components.formatListingPrice
+import vn.edu.uit.nearby.ui.map.MyLocationButton
+import vn.edu.uit.nearby.ui.map.MyLocationViewModel
+import vn.edu.uit.nearby.ui.map.rememberLocateAction
+import vn.edu.uit.nearby.ui.map.showMyLocation
 
 @Composable
 fun MapDiscoveryRoute(
@@ -98,16 +97,13 @@ fun MapDiscoveryScreen(
     onSelectCategory: (Int?) -> Unit,
     onToggleFreeOnly: () -> Unit,
     onOpenListing: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    myLocationViewModel: MyLocationViewModel = hiltViewModel()
 ) {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-
-    val mapView = remember {
-        MapLibre.getInstance(context)
-        MapView(context).apply { onCreate(null) }
-    }
-
+    val myLocation by myLocationViewModel.uiState.collectAsStateWithLifecycle()
+    val locate = rememberLocateAction(myLocationViewModel)
+    val currentOnViewportChanged by rememberUpdatedState(onViewportChanged)
+    val currentOnOpenListing by rememberUpdatedState(onOpenListing)
     var styledMap by remember { mutableStateOf<MapLibreMap?>(null) }
     LaunchedEffect(styledMap, state.center) {
         styledMap?.cameraPosition = CameraPosition.Builder()
@@ -116,21 +112,30 @@ fun MapDiscoveryScreen(
             .build()
     }
 
-    DisposableEffect(lifecycleOwner, mapView) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_START -> mapView.onStart()
-                Lifecycle.Event.ON_RESUME -> mapView.onResume()
-                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
-                Lifecycle.Event.ON_STOP -> mapView.onStop()
-                Lifecycle.Event.ON_DESTROY -> mapView.onDestroy()
-                else -> Unit
-            }
+    LaunchedEffect(styledMap) {
+        val map = styledMap ?: return@LaunchedEffect
+        map.addOnCameraIdleListener {
+            val region = map.projection.visibleRegion.latLngBounds
+            currentOnViewportChanged(
+                MapDiscoveryViewModel.ViewportBounds(
+                    south = region.latitudeSouth,
+                    west = region.longitudeWest,
+                    north = region.latitudeNorth,
+                    east = region.longitudeEast,
+                    zoom = map.cameraPosition.zoom.toInt()
+                )
+            )
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
+        map.addOnMapClickListener { at -> map.openResultAt(at, currentOnOpenListing) }
+    }
+    LaunchedEffect(styledMap, state.points, state.clusters) {
+        styledMap?.style?.showResults(state.points, state.clusters)
+    }
+    LaunchedEffect(styledMap, myLocation.fixes) {
+        val map = styledMap ?: return@LaunchedEffect
+        val mine = myLocation.location ?: return@LaunchedEffect
+        map.style?.showMyLocation(mine)
+        map.animateCamera(CameraUpdateFactory.newLatLng(LatLng(mine.latitude, mine.longitude)))
     }
 
     Scaffold(
@@ -172,26 +177,16 @@ fun MapDiscoveryScreen(
                     .clip(RoundedCornerShape(20.dp))
                     .background(NearbyColors.SurfaceContainer)
             ) {
-                AndroidView(
-                    factory = {
-                        mapView.getMapAsync { map ->
-                            map.setStyle(BuildConfig.MAP_STYLE_URL) { styledMap = map }
-                            map.addOnCameraIdleListener {
-                                val region = map.projection.visibleRegion.latLngBounds
-                                onViewportChanged(
-                                    MapDiscoveryViewModel.ViewportBounds(
-                                        south = region.latitudeSouth,
-                                        west = region.longitudeWest,
-                                        north = region.latitudeNorth,
-                                        east = region.longitudeEast,
-                                        zoom = map.cameraPosition.zoom.toInt()
-                                    )
-                                )
-                            }
-                        }
-                        mapView
-                    },
-                    modifier = Modifier.fillMaxSize()
+                MapLibreMapContainer(
+                    styleUrl = BuildConfig.MAP_STYLE_URL,
+                    onMapReady = { styledMap = it }
+                )
+                MyLocationButton(
+                    isLocating = myLocation.isLocating,
+                    onClick = locate,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(10.dp)
                 )
 
                 Surface(
@@ -260,6 +255,11 @@ fun MapDiscoveryScreen(
                 }
             }
 
+            myLocation.message?.let {
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    NearbyBanner(message = it, tone = BannerTone.WARNING)
+                }
+            }
             if (!state.errorMessage.isNullOrBlank()) {
                 Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                     NearbyBanner(message = state.errorMessage, tone = BannerTone.ERROR)

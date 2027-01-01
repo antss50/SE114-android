@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import org.maplibre.android.geometry.LatLng
 import vn.edu.uit.nearby.core.designsystem.BannerTone
 import vn.edu.uit.nearby.core.designsystem.NearbyBanner
 import vn.edu.uit.nearby.core.designsystem.NearbyColors
@@ -29,8 +30,14 @@ import vn.edu.uit.nearby.core.designsystem.NearbyTextField
 import vn.edu.uit.nearby.domain.model.Appointment
 import vn.edu.uit.nearby.domain.model.AppointmentStatus
 import vn.edu.uit.nearby.domain.model.CheckInState
+import vn.edu.uit.nearby.domain.model.Coordinates
 import vn.edu.uit.nearby.domain.model.TransactionAction
 import vn.edu.uit.nearby.domain.model.TransactionDetail
+import vn.edu.uit.nearby.ui.listing.components.formatDistanceMeters
+import vn.edu.uit.nearby.ui.map.PlaceMap
+import vn.edu.uit.nearby.ui.map.PlaceMapDialog
+import vn.edu.uit.nearby.ui.map.PlaceMapPreview
+import kotlin.math.roundToLong
 
 @Composable
 internal fun MeetingCard(
@@ -156,7 +163,21 @@ private fun AppointmentInfo(appointment: Appointment) {
     Text(appointment.placeName, fontWeight = FontWeight.SemiBold)
     Text("${formatTime(appointment.meetAt)} · ${appointmentStatusLabel(appointment.status)}")
     appointment.note?.let { Text("Ghi chú: $it", color = NearbyColors.MutedSlate) }
+    val place = appointment.place ?: return
+    var showMap by rememberSaveable { mutableStateOf(false) }
+    NearbyTextButton("Xem điểm hẹn trên bản đồ", onClick = { showMap = true })
+    if (showMap) {
+        PlaceMapDialog(
+            title = "Điểm hẹn",
+            placeName = appointment.placeName,
+            place = Coordinates(place.latitude, place.longitude),
+            onDismiss = { showMap = false }
+        )
+    }
 }
+
+/** How close to the meeting point the backend counts a check-in as being there. */
+private const val CHECK_IN_RANGE_METERS = 100.0
 
 private val MEETING_OFFSETS = listOf(10L to "10 phút nữa", 30L to "30 phút nữa", 60L to "1 giờ nữa", 180L to "3 giờ nữa", 1440L to "Giờ này ngày mai")
 
@@ -207,7 +228,7 @@ private fun MeetingDialog(
 }
 
 @Composable
-internal fun CheckInCard(checkIn: CheckInUi, onCheckIn: () -> Unit, onOpenAppSettings: () -> Unit) {
+internal fun CheckInCard(checkIn: CheckInUi, appointment: Appointment?, onCheckIn: () -> Unit, onOpenAppSettings: () -> Unit) {
     TradeCard {
         SectionTitle("Check-in tại điểm hẹn")
         Text(
@@ -224,6 +245,7 @@ internal fun CheckInCard(checkIn: CheckInUi, onCheckIn: () -> Unit, onOpenAppSet
             NearbyBanner(message = checkInStateText(it), tone = tone)
         }
         checkIn.error?.let { NearbyBanner(message = it, tone = BannerTone.ERROR) }
+        checkIn.myLocation?.let { CheckInMap(it, appointment) }
         CardActions {
             when {
                 checkIn.running -> NearbyPrimaryButton(text = "Đang lấy vị trí…", onClick = onCheckIn, loading = true, compact = true)
@@ -233,5 +255,30 @@ internal fun CheckInCard(checkIn: CheckInUi, onCheckIn: () -> Unit, onOpenAppSet
             }
             if (checkIn.gpsProblem) NearbyTextButton("Mở cài đặt vị trí", onClick = onOpenAppSettings)
         }
+    }
+}
+
+/** Where I checked in against the meeting point and the range that counts as being there. */
+@Composable
+private fun CheckInMap(myLocation: Coordinates, appointment: Appointment?) {
+    val place = appointment?.place?.let { Coordinates(it.latitude, it.longitude) }
+    var showMap by rememberSaveable { mutableStateOf(false) }
+    if (place != null) {
+        val meters = LatLng(place.latitude, place.longitude)
+            .distanceTo(LatLng(myLocation.latitude, myLocation.longitude))
+        Text("Nơi bạn check-in cách điểm hẹn khoảng ${formatDistanceMeters(meters.roundToLong())}.")
+    }
+    PlaceMapPreview(onOpen = { showMap = true }) {
+        PlaceMap(place = place, rangeMeters = CHECK_IN_RANGE_METERS, myLocation = myLocation, interactive = false)
+    }
+    if (showMap) {
+        PlaceMapDialog(
+            title = "Vị trí check-in",
+            placeName = appointment?.placeName.orEmpty(),
+            place = place,
+            rangeMeters = CHECK_IN_RANGE_METERS,
+            checkedInAt = myLocation,
+            onDismiss = { showMap = false }
+        )
     }
 }

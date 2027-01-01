@@ -27,6 +27,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import vn.edu.uit.nearby.core.common.AppResult
 import vn.edu.uit.nearby.core.common.DomainError
 import vn.edu.uit.nearby.core.location.LocationTracker
+import vn.edu.uit.nearby.core.storage.CheckInLocationMemory
 import vn.edu.uit.nearby.data.repository.FakeCheckInReceiptStorage
 import vn.edu.uit.nearby.data.repository.FakeListingRepository
 import vn.edu.uit.nearby.data.repository.FakeModerationRepository
@@ -36,6 +37,7 @@ import vn.edu.uit.nearby.data.repository.FakeTransactionRepository.Companion.det
 import vn.edu.uit.nearby.domain.model.Appointment
 import vn.edu.uit.nearby.domain.model.CheckInProgress
 import vn.edu.uit.nearby.domain.model.CheckInState
+import vn.edu.uit.nearby.domain.model.Coordinates
 import vn.edu.uit.nearby.domain.model.GpsFixSnapshot
 import vn.edu.uit.nearby.domain.model.MyReview
 import vn.edu.uit.nearby.domain.model.ReviewContext
@@ -55,6 +57,7 @@ class TransactionDetailViewModelTest {
     private val repo = FakeTransactionRepository()
     private val tracker = mockk<LocationTracker>()
     private val receipts = FakeCheckInReceiptStorage()
+    private val locations = CheckInLocationMemory()
 
     @BeforeEach
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -74,7 +77,7 @@ class TransactionDetailViewModelTest {
     }
 
     private fun started(): TransactionDetailViewModel {
-        val viewModel = TransactionDetailViewModel(repo, FakeListingRepository(), tracker, receipts, FakeModerationRepository())
+        val viewModel = TransactionDetailViewModel(repo, FakeListingRepository(), tracker, receipts, locations, FakeModerationRepository())
         started += viewModel
         viewModel.start("tx-1")
         dispatcher.scheduler.runCurrent()
@@ -375,6 +378,33 @@ class TransactionDetailViewModelTest {
         assertEquals(CheckInState.WAITING, reopened.state.checkIn.state)
         assertEquals("2026-12-27T03:00:00Z", reopened.state.checkIn.myCheckInAt)
         assertTrue(reopened.state.checkIn.checkedIn)
+    }
+
+    @Test
+    fun `where I checked in is still shown after leaving the screen`() = viewModelTest {
+        meeting(appointment("CONFIRMED"))
+        gps(accuracy = 10.0)
+        val viewModel = started()
+        assertNull(viewModel.state.checkIn.myLocation)
+
+        viewModel.checkIn()
+        runCurrent()
+
+        assertEquals(Coordinates(10.87, 106.8), viewModel.state.checkIn.myLocation)
+        assertEquals(Coordinates(10.87, 106.8), started().state.checkIn.myLocation)
+    }
+
+    @Test
+    fun `a refused check-in puts nothing on the map`() = viewModelTest {
+        meeting(appointment("CONFIRMED"))
+        gps(accuracy = 10.0)
+        val viewModel = started()
+        repo.checkInResult = AppResult.Error(DomainError.CheckInWindowClosed(null, null))
+
+        viewModel.checkIn()
+        runCurrent()
+
+        assertNull(viewModel.state.checkIn.myLocation)
     }
 
     @Test

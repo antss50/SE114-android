@@ -11,6 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +33,7 @@ internal fun CentrePinMap(
     cameraMoves: Int,
     onCentreChanged: (Double, Double) -> Unit
 ) {
+    val currentOnCentreChanged by rememberUpdatedState(onCentreChanged)
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     LaunchedEffect(map, cameraMoves) {
         map?.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(latitude, longitude), PICKER_ZOOM))
@@ -39,7 +41,7 @@ internal fun CentrePinMap(
     LaunchedEffect(map) {
         val ready = map ?: return@LaunchedEffect
         ready.addOnCameraIdleListener {
-            ready.cameraPosition.target?.let { onCentreChanged(it.latitude, it.longitude) }
+            ready.cameraPosition.target?.let { currentOnCentreChanged(it.latitude, it.longitude) }
         }
     }
     Box(contentAlignment = Alignment.Center) {

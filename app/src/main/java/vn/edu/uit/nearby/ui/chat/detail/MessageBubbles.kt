@@ -1,10 +1,5 @@
 package vn.edu.uit.nearby.ui.chat.detail
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,13 +28,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,11 +45,13 @@ import vn.edu.uit.nearby.core.designsystem.NearbyColors
 import vn.edu.uit.nearby.domain.model.ChatImage
 import vn.edu.uit.nearby.domain.model.ChatMessage
 import vn.edu.uit.nearby.domain.model.ConversationListing
+import vn.edu.uit.nearby.domain.model.Coordinates
 import vn.edu.uit.nearby.domain.model.MessageContent
 import vn.edu.uit.nearby.domain.model.OutgoingContent
 import vn.edu.uit.nearby.domain.model.OutgoingMessage
 import vn.edu.uit.nearby.ui.chat.formatMessageTime
 import vn.edu.uit.nearby.ui.listing.components.formatListingPrice
+import vn.edu.uit.nearby.ui.map.PlaceMapDialog
 
 private val BUBBLE_MAX_WIDTH = 300.dp
 private const val LONG_PRESS_LABEL = "Mở menu tin nhắn"
@@ -273,12 +270,20 @@ private fun ImageGroup(images: List<ChatImage>, onFailed: (url: String) -> Unit,
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PlaceContent(name: String, latitude: Double, longitude: Double, onLongPress: (() -> Unit)?) {
-    val context = LocalContext.current
+    var showMap by rememberSaveable { mutableStateOf(false) }
+    if (showMap) {
+        PlaceMapDialog(
+            title = "Điểm hẹn",
+            placeName = name,
+            place = Coordinates(latitude, longitude),
+            onDismiss = { showMap = false }
+        )
+    }
     Row(
         modifier = Modifier.combinedClickable(
             onLongClickLabel = LONG_PRESS_LABEL.takeIf { onLongPress != null },
             onLongClick = onLongPress,
-            onClick = { openMap(context, name, latitude, longitude) }
+            onClick = { showMap = true }
         ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -288,14 +293,5 @@ private fun PlaceContent(name: String, latitude: Double, longitude: Double, onLo
             Text(name, fontWeight = FontWeight.SemiBold)
             Text("Điểm hẹn • Mở bản đồ", style = MaterialTheme.typography.bodySmall)
         }
-    }
-}
-
-private fun openMap(context: Context, name: String, latitude: Double, longitude: Double) {
-    val uri = Uri.parse("geo:$latitude,$longitude?q=$latitude,$longitude(${Uri.encode(name)})")
-    try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
-    } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "Máy chưa có ứng dụng bản đồ.", Toast.LENGTH_SHORT).show()
     }
 }

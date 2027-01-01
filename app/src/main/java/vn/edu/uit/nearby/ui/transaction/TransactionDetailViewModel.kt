@@ -15,9 +15,11 @@ import kotlinx.coroutines.launch
 import vn.edu.uit.nearby.core.common.AppResult
 import vn.edu.uit.nearby.core.common.DomainError
 import vn.edu.uit.nearby.core.location.LocationTracker
+import vn.edu.uit.nearby.core.storage.CheckInLocationMemory
 import vn.edu.uit.nearby.core.storage.CheckInReceiptStorage
 import vn.edu.uit.nearby.domain.model.CheckInFix
 import vn.edu.uit.nearby.domain.model.CheckInState
+import vn.edu.uit.nearby.domain.model.Coordinates
 import vn.edu.uit.nearby.domain.model.MeetingPoint
 import vn.edu.uit.nearby.domain.model.ReviewContext
 import vn.edu.uit.nearby.domain.model.ReviewInput
@@ -38,6 +40,8 @@ private const val POLL_MILLIS = 8_000L
 data class CheckInUi(
     val running: Boolean = false,
     val myCheckInAt: String? = null,
+    /** Where I checked in, as long as the app has stayed open since. */
+    val myLocation: Coordinates? = null,
     val state: CheckInState? = null,
     val error: String? = null,
     val gpsProblem: Boolean = false
@@ -76,6 +80,7 @@ class TransactionDetailViewModel @Inject constructor(
     private val listings: ListingRepository,
     private val locationTracker: LocationTracker,
     private val checkInReceipts: CheckInReceiptStorage,
+    private val checkInLocations: CheckInLocationMemory,
     private val moderation: ModerationRepository
 ) : ViewModel() {
 
@@ -178,7 +183,10 @@ class TransactionDetailViewModel @Inject constructor(
         if (appointment.status != "CONFIRMED" || detail.summary.status != TransactionStatus.ACCEPTED) return
         if (_uiState.value.checkIn.myCheckInAt == null) {
             val savedAt = checkInReceipts.find(appointment.id, detail.summary.role)
-            updateCheckIn(appointment.id) { it.copy(myCheckInAt = it.myCheckInAt ?: savedAt) }
+            val savedLocation = checkInLocations.find(appointment.id, detail.summary.role)
+            updateCheckIn(appointment.id) {
+                it.copy(myCheckInAt = it.myCheckInAt ?: savedAt, myLocation = it.myLocation ?: savedLocation)
+            }
         }
         val progress = transactions.checkInStatus(appointment.id)
         if (progress is AppResult.Success) {
@@ -344,7 +352,11 @@ class TransactionDetailViewModel @Inject constructor(
         when (val result = transactions.checkIn(appointmentId, fix)) {
             is AppResult.Success -> {
                 checkInReceipts.save(appointmentId, role, result.data)
-                _uiState.update { it.copy(checkIn = it.checkIn.copy(running = false, myCheckInAt = result.data)) }
+                val location = Coordinates(fix.latitude, fix.longitude)
+                checkInLocations.save(appointmentId, role, location)
+                _uiState.update {
+                    it.copy(checkIn = it.checkIn.copy(running = false, myCheckInAt = result.data, myLocation = location))
+                }
                 _uiState.value.detail?.let { refreshCheckInState(it) }
             }
             is AppResult.Error -> failCheckIn(

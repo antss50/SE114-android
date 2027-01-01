@@ -272,7 +272,7 @@ fun TransactionDetailScreen(
                         )
                         val appointment = detail.currentAppointment
                         if (appointment?.status == "CONFIRMED") {
-                            CheckInCard(state.checkIn, onCheckIn, onOpenAppSettings)
+                            CheckInCard(state.checkIn, detail.currentAppointment, onCheckIn, onOpenAppSettings)
                         }
                         CompletionCard(
                             detail = detail,
