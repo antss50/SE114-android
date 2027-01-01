@@ -17,7 +17,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -30,9 +29,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import vn.edu.uit.nearby.core.designsystem.BannerTone
 import vn.edu.uit.nearby.core.designsystem.NearbyBanner
-import vn.edu.uit.nearby.core.designsystem.NearbyCard
 import vn.edu.uit.nearby.core.designsystem.NearbyColors
+import vn.edu.uit.nearby.core.designsystem.NearbyOutlinedButton
 import vn.edu.uit.nearby.core.designsystem.NearbyPrimaryButton
+import vn.edu.uit.nearby.core.designsystem.NearbyTextButton
 import vn.edu.uit.nearby.core.designsystem.NearbyTextField
 import vn.edu.uit.nearby.domain.model.MyReview
 import vn.edu.uit.nearby.domain.model.ReviewInput
@@ -50,9 +50,9 @@ internal fun ReviewCard(
 ) {
     val context = state.review.context
     val myReview = context?.myReview
-    NearbyCard {
+    TradeCard {
         SectionTitle("Đánh giá")
-        NearbyBanner(message = "Giao dịch đã hoàn tất, tin chuyển sang đã bán.", tone = BannerTone.SUCCESS)
+        NearbyBanner(message = "Giao dịch đã hoàn tất.", tone = BannerTone.SUCCESS)
         when {
             context == null -> CircularProgressIndicator(color = NearbyColors.DeepPine, modifier = Modifier.size(24.dp))
             context.canReview -> {
@@ -75,7 +75,7 @@ internal fun ReviewCard(
                     submitting = state.review.submitting,
                     onSubmit = onSubmitReview
                 )
-                TextButton(onClick = onStopEditing, enabled = !state.review.submitting) { Text("Bỏ thay đổi") }
+                NearbyTextButton("Bỏ thay đổi", onClick = onStopEditing, enabled = !state.review.submitting)
             }
             else -> {
                 ReviewView(title = "Đánh giá của bạn", review = myReview.content)
@@ -85,7 +85,7 @@ internal fun ReviewCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = NearbyColors.MutedSlate
                     )
-                    TextButton(onClick = onStartEditing) { Text("Sửa đánh giá") }
+                    CardActions { NearbyOutlinedButton("Sửa đánh giá", onClick = onStartEditing, compact = true) }
                 }
             }
         }
@@ -137,13 +137,15 @@ private fun ReviewForm(
         Switch(checked = wouldTradeAgain, onCheckedChange = { wouldTradeAgain = it })
     }
     NearbyTextField(value = comment, onValueChange = { comment = it.take(500) }, label = "Nhận xét (không bắt buộc)")
-    NearbyPrimaryButton(
-        text = submitLabel,
-        loading = submitting,
-        enabled = !submitting,
-        onClick = { onSubmit(ReviewInput(stars, selected, wouldTradeAgain, comment)) },
-        compact = true
-    )
+    CardActions {
+        NearbyPrimaryButton(
+            text = submitLabel,
+            loading = submitting,
+            enabled = !submitting,
+            onClick = { onSubmit(ReviewInput(stars, selected, wouldTradeAgain, comment)) },
+            compact = true
+        )
+    }
 }
 
 @Composable

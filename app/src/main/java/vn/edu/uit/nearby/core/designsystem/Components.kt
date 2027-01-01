@@ -42,13 +42,16 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,6 +65,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -73,6 +77,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import vn.edu.uit.nearby.domain.model.PasswordCheckResult
 
@@ -423,10 +428,27 @@ fun PasswordStrengthIndicator(
     }
 }
 
-private val CompactButtonHeight = 40.dp
-private val CompactButtonPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+private val CompactButtonPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
 
-/** [compact] is for buttons inside a card, next to other content; the touch target stays 48dp. */
+/** Fixed, because Material buttons never go under 40dp by themselves; grows with the user's font size. */
+@Composable
+private fun Modifier.compactButtonHeight(): Modifier =
+    height(36.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))
+
+/**
+ * Material reserves 48dp of layout for a button, which would stick out of the compact height and break
+ * scrolling to the last button of a page. Taps just outside a compact button still count.
+ */
+@Composable
+private fun ButtonSlot(compact: Boolean, content: @Composable () -> Unit) {
+    if (compact) {
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified, content = content)
+    } else {
+        content()
+    }
+}
+
+/** [compact] is for buttons inside a card, next to other content: only as wide as its text. */
 @Composable
 fun NearbyPrimaryButton(
     text: String,
@@ -437,45 +459,51 @@ fun NearbyPrimaryButton(
     leadingIcon: ImageVector? = null,
     compact: Boolean = false
 ) {
-    Button(
-        onClick = onClick,
-        enabled = enabled && !loading,
-        shape = CircleShape,
-        elevation = ButtonDefaults.buttonElevation(
-            defaultElevation = 2.dp,
-            pressedElevation = 1.dp,
-            disabledElevation = 0.dp
-        ),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = NearbyColors.LeafGreen,
-            contentColor = NearbyColors.PureWhite,
-            disabledContainerColor = NearbyColors.LeafGreen.copy(alpha = 0.45f),
-            disabledContentColor = NearbyColors.PureWhite.copy(alpha = 0.9f)
-        ),
-        contentPadding = if (compact) CompactButtonPadding else PaddingValues(horizontal = 24.dp, vertical = 14.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = if (compact) CompactButtonHeight else 54.dp)
-    ) {
-        if (loading) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                color = NearbyColors.PureWhite,
-                strokeWidth = 2.dp
+    ButtonSlot(compact = compact) {
+        Button(
+            onClick = onClick,
+            enabled = enabled && !loading,
+            shape = CircleShape,
+            elevation = ButtonDefaults.buttonElevation(
+                defaultElevation = 2.dp,
+                pressedElevation = 1.dp,
+                disabledElevation = 0.dp
+            ),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = NearbyColors.LeafGreen,
+                contentColor = NearbyColors.PureWhite,
+                disabledContainerColor = NearbyColors.LeafGreen.copy(alpha = 0.45f),
+                disabledContentColor = NearbyColors.PureWhite.copy(alpha = 0.9f)
+            ),
+            contentPadding = if (compact) CompactButtonPadding else PaddingValues(horizontal = 24.dp, vertical = 14.dp),
+            modifier = if (compact) {
+                modifier.compactButtonHeight()
+            } else {
+                modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 54.dp)
+            }
+        ) {
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    color = NearbyColors.PureWhite,
+                    strokeWidth = 2.dp
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+            } else if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge
             )
-            Spacer(modifier = Modifier.width(10.dp))
-        } else if (leadingIcon != null) {
-            Icon(
-                imageVector = leadingIcon,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
         }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge
-        )
     }
 }
 
@@ -519,24 +547,52 @@ fun NearbyOutlinedButton(
     contentColor: Color = NearbyColors.DeepPine,
     compact: Boolean = false
 ) {
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        shape = CircleShape,
-        border = BorderStroke(1.5.dp, if (enabled) borderColor else NearbyColors.SubtleBorder),
-        colors = ButtonDefaults.outlinedButtonColors(
-            contentColor = contentColor,
-            disabledContentColor = NearbyColors.MutedSlate.copy(alpha = 0.5f)
-        ),
-        contentPadding = if (compact) CompactButtonPadding else PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = if (compact) CompactButtonHeight else 48.dp)
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge
-        )
+    ButtonSlot(compact = compact) {
+        OutlinedButton(
+            onClick = onClick,
+            enabled = enabled,
+            shape = CircleShape,
+            border = BorderStroke(1.5.dp, if (enabled) borderColor else NearbyColors.SubtleBorder),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = contentColor,
+                disabledContentColor = NearbyColors.MutedSlate.copy(alpha = 0.5f)
+            ),
+            contentPadding = if (compact) CompactButtonPadding else PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+            modifier = if (compact) {
+                modifier.compactButtonHeight()
+            } else {
+                modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+            }
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
+    }
+}
+
+/** Text-only action that lines up with the compact buttons. */
+@Composable
+fun NearbyTextButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    contentColor: Color = NearbyColors.DeepPine
+) {
+    ButtonSlot(compact = true) {
+        TextButton(
+            onClick = onClick,
+            enabled = enabled,
+            colors = ButtonDefaults.textButtonColors(contentColor = contentColor),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+            modifier = modifier.compactButtonHeight()
+        ) {
+            Text(text = text, style = MaterialTheme.typography.labelLarge)
+        }
     }
 }
 

@@ -11,8 +11,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,6 +29,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -55,6 +60,7 @@ import vn.edu.uit.nearby.core.designsystem.NearbyCard
 import vn.edu.uit.nearby.core.designsystem.NearbyColors
 import vn.edu.uit.nearby.core.designsystem.NearbyOutlinedButton
 import vn.edu.uit.nearby.core.designsystem.NearbyPrimaryButton
+import vn.edu.uit.nearby.core.designsystem.NearbyTextButton
 import vn.edu.uit.nearby.domain.model.ReviewInput
 import vn.edu.uit.nearby.ui.moderation.SellerRefundCard
 import vn.edu.uit.nearby.domain.model.ReviewTag
@@ -292,7 +298,7 @@ fun TransactionDetailScreen(
                 }
                 state.sellerRefund?.let { refund ->
                     SellerRefundCard(refund) {
-                        NearbyOutlinedButton("Xem yêu cầu hoàn tiền", onClick = { onOpenRefund(refund.disputeId) })
+                        NearbyOutlinedButton("Xem yêu cầu hoàn tiền", onClick = { onOpenRefund(refund.disputeId) }, compact = true)
                     }
                 }
                 if (detail.onHold) {
@@ -300,7 +306,7 @@ fun TransactionDetailScreen(
                     NearbyOutlinedButton(text = "Xem khiếu nại", onClick = onOpenDisputes, compact = true)
                 }
                 if (TransactionAction.REPORT_PROBLEM in detail.actions) {
-                    TextButton(onClick = onReportProblem) { Text("Báo cáo vấn đề", color = NearbyColors.BrickRed) }
+                    NearbyTextButton("Báo cáo vấn đề", onClick = onReportProblem, contentColor = NearbyColors.BrickRed)
                 }
             }
         }
@@ -331,12 +337,37 @@ internal fun SectionTitle(text: String) {
     Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = NearbyColors.CharcoalSlate)
 }
 
+/** Card of the transaction screens: keeps its lines apart and its body text at one size. */
+@Composable
+internal fun TradeCard(content: @Composable ColumnScope.() -> Unit) {
+    NearbyCard {
+        ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                content = content
+            )
+        }
+    }
+}
+
+/** Buttons at the bottom of a [TradeCard], side by side when they fit. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun CardActions(content: @Composable () -> Unit) {
+    FlowRow(
+        modifier = Modifier.padding(top = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) { content() }
+}
+
 @Composable
 private fun SummaryCard(detail: TransactionDetail, counterpartName: String?, onOpenListing: (String) -> Unit) {
     val summary = detail.summary
     val status = transactionStatusLabel(summary.status)
-    NearbyCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    TradeCard {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = summary.listingTitle ?: "Tin đã xóa",
                 style = MaterialTheme.typography.titleMedium,
@@ -345,13 +376,22 @@ private fun SummaryCard(detail: TransactionDetail, counterpartName: String?, onO
             )
             ListingPill(label = status.text, background = status.background, contentColor = status.content)
         }
-        Text("Giá đề nghị: ${formatVnd(summary.price)} (giá đăng ${formatVnd(detail.listPrice)})", color = NearbyColors.DeepPine)
         Text(
-            text = (if (summary.role == TradeRole.BUYER) "Bạn mua của " else "Bạn bán cho ") + (counterpartName ?: "…"),
+            text = formatVnd(summary.price),
+            style = MaterialTheme.typography.titleMedium,
+            color = NearbyColors.DeepPine
+        )
+        if (detail.listPrice != summary.price) {
+            Text("Giá đăng ${formatVnd(detail.listPrice)}", color = NearbyColors.MutedSlate)
+        }
+        Text(
+            text = (if (summary.role == TradeRole.BUYER) "Người bán: " else "Người mua: ") + (counterpartName ?: "…"),
             color = NearbyColors.MutedSlate
         )
-        detail.note?.let { Text("Lời nhắn: $it", color = NearbyColors.MutedSlate) }
-        TextButton(onClick = { onOpenListing(summary.listingId) }) { Text("Xem tin đăng") }
+        detail.note?.let { Text("“$it”", color = NearbyColors.MutedSlate) }
+        CardActions {
+            NearbyOutlinedButton(text = "Xem tin đăng", onClick = { onOpenListing(summary.listingId) }, compact = true)
+        }
     }
 }
 
@@ -363,18 +403,22 @@ private fun OfferCard(
     onReject: () -> Unit,
     onWithdraw: () -> Unit
 ) {
-    NearbyCard {
+    TradeCard {
         SectionTitle("Đề nghị mua")
-        detail.summary.expiresAt?.let { Text("Đề nghị hết hạn lúc ${formatTime(it)}", color = NearbyColors.MutedSlate) }
+        detail.summary.expiresAt?.let { Text("Hết hạn lúc ${formatTime(it)}", color = NearbyColors.MutedSlate) }
         if (TransactionAction.ACCEPT in detail.actions) {
-            Text("Người mua muốn mua với giá ${formatVnd(detail.summary.price)}. Chấp nhận thì tin được giữ cho họ.")
-            NearbyPrimaryButton(text = "Chấp nhận", onClick = onAccept, loading = busy, enabled = !busy, compact = true)
-            NearbyOutlinedButton(text = "Từ chối", onClick = onReject, enabled = !busy, borderColor = NearbyColors.BrickRed, contentColor = NearbyColors.BrickRed, compact = true)
+            Text("Chấp nhận thì tin được giữ cho người mua này.")
+            CardActions {
+                NearbyPrimaryButton(text = "Chấp nhận", onClick = onAccept, loading = busy, enabled = !busy, compact = true)
+                NearbyOutlinedButton(text = "Từ chối", onClick = onReject, enabled = !busy, borderColor = NearbyColors.BrickRed, contentColor = NearbyColors.BrickRed, compact = true)
+            }
         } else {
             Text("Đang chờ người bán trả lời.")
         }
         if (TransactionAction.WITHDRAW in detail.actions) {
-            NearbyOutlinedButton(text = "Rút đề nghị", onClick = onWithdraw, enabled = !busy, compact = true)
+            CardActions {
+                NearbyOutlinedButton(text = "Rút đề nghị", onClick = onWithdraw, enabled = !busy, compact = true)
+            }
         }
     }
 }
@@ -385,6 +429,14 @@ private val CANCEL_REASONS = listOf(
     "PRICE_DISAGREEMENT" to "Không thống nhất giá",
     "COUNTERPART_NO_SHOW" to "Bên kia không đến",
     "OTHER" to "Lý do khác"
+)
+
+private val COMPLETION_ACTIONS = setOf(
+    TransactionAction.CONFIRM_HANDOVER,
+    TransactionAction.CONFIRM_RECEIPT,
+    TransactionAction.MARK_SOLD,
+    TransactionAction.DENY_SALE,
+    TransactionAction.CANCEL
 )
 
 @Composable
@@ -400,36 +452,38 @@ private fun CompletionCard(
     var showCancel by rememberSaveable { mutableStateOf(false) }
     var showMarkSold by rememberSaveable { mutableStateOf(false) }
     var showDenySale by rememberSaveable { mutableStateOf(false) }
-    NearbyCard {
+    TradeCard {
         SectionTitle("Hoàn tất giao dịch")
-        Text("Người bán: " + (detail.sellerConfirmedAt?.let { "đã giao lúc ${formatTime(it)}" } ?: "chưa xác nhận giao"))
-        Text("Người mua: " + (detail.buyerConfirmedAt?.let { "đã nhận lúc ${formatTime(it)}" } ?: "chưa xác nhận nhận"))
-        detail.saleMarkedAt?.let { Text("Người bán đánh dấu đã bán lúc ${formatTime(it)}", color = NearbyColors.MutedSlate) }
+        Text("Người bán: " + (detail.sellerConfirmedAt?.let { "đã giao lúc ${formatTime(it)}" } ?: "chưa giao"))
+        Text("Người mua: " + (detail.buyerConfirmedAt?.let { "đã nhận lúc ${formatTime(it)}" } ?: "chưa nhận"))
+        detail.saleMarkedAt?.let { Text("Đánh dấu đã bán lúc ${formatTime(it)}", color = NearbyColors.MutedSlate) }
         detail.autoCompleteAt?.let {
-            Text("Nếu bên kia không xác nhận, hệ thống tự hoàn tất lúc ${formatTime(it)}.", color = NearbyColors.MutedSlate)
+            Text("Tự hoàn tất lúc ${formatTime(it)} nếu bên kia không xác nhận.", color = NearbyColors.MutedSlate)
         }
-        if (TransactionAction.CONFIRM_HANDOVER in detail.actions) {
-            NearbyPrimaryButton(text = "Tôi đã giao hàng", onClick = onConfirmHandover, loading = busy, enabled = !busy, compact = true)
-        }
-        if (TransactionAction.CONFIRM_RECEIPT in detail.actions) {
-            NearbyPrimaryButton(text = "Tôi đã nhận hàng", onClick = onConfirmReceipt, loading = busy, enabled = !busy, compact = true)
-        }
-        if (TransactionAction.MARK_SOLD in detail.actions) {
-            NearbyOutlinedButton(text = "Đánh dấu đã bán", onClick = { showMarkSold = true }, enabled = !busy, compact = true)
-        }
-        if (TransactionAction.DENY_SALE in detail.actions) {
-            NearbyOutlinedButton(
-                text = "Tôi không mua món này",
-                onClick = { showDenySale = true },
-                enabled = !busy,
-                borderColor = NearbyColors.BrickRed,
-                contentColor = NearbyColors.BrickRed,
-                compact = true
-            )
-        }
-        if (TransactionAction.CANCEL in detail.actions) {
-            TextButton(onClick = { showCancel = true }, enabled = !busy) {
-                Text("Hủy giao dịch", color = NearbyColors.BrickRed)
+        if (detail.actions.any { it in COMPLETION_ACTIONS }) {
+            CardActions {
+                if (TransactionAction.CONFIRM_HANDOVER in detail.actions) {
+                    NearbyPrimaryButton(text = "Tôi đã giao hàng", onClick = onConfirmHandover, loading = busy, enabled = !busy, compact = true)
+                }
+                if (TransactionAction.CONFIRM_RECEIPT in detail.actions) {
+                    NearbyPrimaryButton(text = "Tôi đã nhận hàng", onClick = onConfirmReceipt, loading = busy, enabled = !busy, compact = true)
+                }
+                if (TransactionAction.MARK_SOLD in detail.actions) {
+                    NearbyOutlinedButton(text = "Đánh dấu đã bán", onClick = { showMarkSold = true }, enabled = !busy, compact = true)
+                }
+                if (TransactionAction.DENY_SALE in detail.actions) {
+                    NearbyOutlinedButton(
+                        text = "Tôi không mua món này",
+                        onClick = { showDenySale = true },
+                        enabled = !busy,
+                        borderColor = NearbyColors.BrickRed,
+                        contentColor = NearbyColors.BrickRed,
+                        compact = true
+                    )
+                }
+                if (TransactionAction.CANCEL in detail.actions) {
+                    NearbyTextButton("Hủy giao dịch", onClick = { showCancel = true }, enabled = !busy, contentColor = NearbyColors.BrickRed)
+                }
             }
         }
     }

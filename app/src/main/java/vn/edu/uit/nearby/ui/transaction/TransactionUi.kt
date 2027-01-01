@@ -51,10 +51,10 @@ fun canReportNoShow(detail: TransactionDetail, now: Instant): Boolean {
 const val REVIEW_PUBLICATION_RULE = "Đánh giá sẽ hiển thị khi bên kia cũng đánh giá hoặc sau 3 ngày."
 
 fun checkInStateText(state: CheckInState): String = when (state) {
-    CheckInState.WAITING -> "Đang chờ: chưa đủ hai bên check-in gần điểm hẹn"
-    CheckInState.OUTSIDE_RANGE -> "Có người check-in ở xa điểm hẹn hơn 100 m"
-    CheckInState.BOTH_NEAR_MEETING -> "Cả hai bên đã check-in gần điểm hẹn"
-    CheckInState.NO_MEETING_POINT -> "Lịch hẹn chưa có tọa độ điểm hẹn nên không so được vị trí"
+    CheckInState.WAITING -> "Đang chờ đủ hai bên check-in"
+    CheckInState.OUTSIDE_RANGE -> "Có người ở xa điểm hẹn hơn 100 m"
+    CheckInState.BOTH_NEAR_MEETING -> "Cả hai đã đến điểm hẹn"
+    CheckInState.NO_MEETING_POINT -> "Lịch hẹn chưa có tọa độ để so vị trí"
     CheckInState.UNKNOWN -> "Chưa rõ trạng thái check-in"
 }
 

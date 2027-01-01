@@ -62,20 +62,26 @@ import vn.edu.uit.nearby.domain.model.TransactionStatus
 import vn.edu.uit.nearby.domain.model.TransactionSummary
 import vn.edu.uit.nearby.ui.listing.components.ListingPill
 import vn.edu.uit.nearby.ui.moderation.ModerationScaffold
+import vn.edu.uit.nearby.ui.transaction.CardActions
 import vn.edu.uit.nearby.ui.transaction.ConfirmActionDialog
 import vn.edu.uit.nearby.ui.transaction.SectionTitle
+import vn.edu.uit.nearby.ui.transaction.TradeCard
 import vn.edu.uit.nearby.ui.transaction.formatVnd
 
 /** The payment line of the transaction screen. */
 @Composable
 internal fun TradePaymentCard(trade: TransactionSummary, onOpen: () -> Unit) {
-    NearbyCard {
-        SectionTitle("Thanh toán")
+    TradeCard {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) { SectionTitle("Thanh toán") }
+            if (trade.paymentStatus != PaymentStatus.NONE) StatusPill(trade.paymentStatus)
+        }
         Text(paymentMethodLabel(trade.paymentMethod))
-        if (trade.paymentStatus != PaymentStatus.NONE) StatusPill(trade.paymentStatus)
         val buyerPays = trade.role == TradeRole.BUYER && trade.status == TransactionStatus.ACCEPTED &&
             trade.paymentStatus != PaymentStatus.CONFIRMED_BY_SELLER
-        TextButton(onClick = onOpen) { Text(if (buyerPays) "Chọn cách trả tiền" else "Xem thanh toán") }
+        CardActions {
+            NearbyOutlinedButton(if (buyerPays) "Chọn cách trả tiền" else "Xem thanh toán", onClick = onOpen, compact = true)
+        }
     }
 }
 
